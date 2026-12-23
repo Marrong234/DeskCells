@@ -27,6 +27,8 @@
         <Button x:Name="EditButton" Content="모양 편집" Padding="12,6" Margin="0,16,0,0" Click="Edit_Click" />
         <TextBlock x:Name="EditHint" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
                    Text="흰 점을 끌면 꼭짓점이 움직입니다. 변 가운데의 회색 점을 끌면 꼭짓점이 추가되고, 흰 점을 우클릭하면 삭제됩니다. 구역 안쪽을 끌면 전체가 움직입니다." />
+        <CheckBox x:Name="AutostartBox" Content="Windows 시작 시 자동 실행" Margin="0,16,0,0"
+                  Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
         <Button x:Name="ExitButton" Content="프로그램 종료" HorizontalAlignment="Right" Padding="12,4" Margin="0,16,0,0" Click="Exit_Click" />
     </StackPanel>
 </Window>

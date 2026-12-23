@@ -20,6 +20,7 @@ public partial class SettingsWindow : Window
         (_overlay, _zones, _save) = (overlay, zones, save);
         _loading = true;
         InitializeComponent();
+        AutostartBox.IsChecked = Autostart.Enabled;
         _loading = false;
 
         foreach (var color in Presets)
@@ -174,6 +175,12 @@ public partial class SettingsWindow : Window
         Topmost = editing;
         if (!editing)
             Shell().UndoMinimizeAll();
+    }
+
+    private void Autostart_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+            Autostart.Enabled = AutostartBox.IsChecked == true;
     }
 
     private void Exit_Click(object sender, RoutedEventArgs e) => Application.Current.Shutdown();

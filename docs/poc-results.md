@@ -90,6 +90,15 @@
 ### 확인하지 못한 것
 손으로 직접 더블클릭하는 동작, 한쪽만 관리자 권한으로 실행한 경우, 릴리스 빌드의 시작 시간.
 
+## 자동 실행
+PoC 이후 사용자 요청으로 추가했다. 결과: `Check-Autostart.ps1` 7개 항목 통과.
+
+- 설정창의 **Windows 시작 시 자동 실행**으로 켜고 끈다. 기본값은 꺼짐.
+- 현재 사용자의 `Run` 레지스트리 키에 `"실행 파일 경로" --background`를 등록한다. 관리자 권한이 필요 없고 로그인하면 테두리만 뜬다.
+- 작업 관리자에서 끄면 설정창에도 꺼짐으로 보인다. 이 상태를 담는 `StartupApproved` 키는 문서화되어 있지 않다.
+- 실행 파일을 옮기면 꺼짐으로 보이며, 다시 켜면 새 경로로 등록된다.
+- 확인하지 못한 것: 실제 로그아웃이나 재부팅 후의 실행. 등록된 명령을 그대로 실행하는 것까지만 확인했다.
+
 ## 프로그램과 무관한 Windows 동작
 `Win+D` 상태에서 새 창을 열었다 닫으면 다시 `Win+D`를 눌러도 이전 창이 복원되지 않는다. 프로그램을 끈 상태에서도 같았다.
 
@@ -103,5 +112,6 @@ powershell -ExecutionPolicy Bypass -File tests/poc/Check-Desktop.ps1            
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Explorer.ps1
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Edit.ps1               # 앱을 직접 켜고 끔
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Launch.ps1             # 앱을 직접 켜고 끔
+powershell -ExecutionPolicy Bypass -File tests/poc/Check-Autostart.ps1          # 앱을 직접 켜고 끔. 마우스는 쓰지 않음
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Grid.ps1               # 배율까지: -Command "& tests/poc/Check-Grid.ps1 -Steps 0,1,2"
 ```
