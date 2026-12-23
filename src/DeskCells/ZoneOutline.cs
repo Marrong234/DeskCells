@@ -1,7 +1,7 @@
 using System.Windows;
 using System.Windows.Media;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>Where a name label sits: Start is on the zone's line, Along is the reading direction, Out points away from the line.</summary>
 internal readonly record struct LabelSpot(Point Start, Vector Along, Vector Out, double Width, double Height, double Gap)

@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>Draws the zones and, in edit mode, lets the mouse reshape the selected one.</summary>
 internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
@@ -13,6 +13,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
     private Zone? _selected;
     private bool _editing;
     private Drag? _drag;
+    private int? _corner; // The one the arrow keys move; null is the whole zone.
 
     /// <summary>What dragging can change about a zone.</summary>
     private sealed record Layout(IReadOnlyList<GridPoint> Corners, LabelPoint? LabelAt, double? LabelWidth, double? LabelHeight)
@@ -23,8 +24,8 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
     /// <summary>One mouse drag. Move gets the mouse position and changes the selected zone.</summary>
     private sealed record Drag(Layout Before, Action<Point> Move);
 
-    /// <summary>The user finished dragging or removed a corner.</summary>
-    public event Action? LayoutChanged;
+    /// <summary>The user finished changing the shape or the label. Changes with the same key belong together.</summary>
+    public event Action<string?>? LayoutChanged;
 
     /// <summary>The user double-clicked a name label.</summary>
     public event Action? NameEditRequested;
@@ -52,6 +53,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
                 return;
             EndDrag();
             _selected = value;
+            _corner = null;
             InvalidateVisual();
             SelectionChanged?.Invoke();
         }
@@ -64,6 +66,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         {
             EndDrag();
             _editing = value;
+            _corner = null;
             InvalidateVisual();
         }
     }
@@ -102,7 +105,8 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         for (var i = 0; i < points.Length; i++)
         {
             dc.DrawEllipse(Brushes.LightGray, pen, Middle(points, i), 4 * Scale, 4 * Scale);
-            dc.DrawEllipse(Brushes.White, pen, points[i], HandleRadius * Scale, HandleRadius * Scale);
+            var radius = (i == _corner ? HandleRadius + 3 : HandleRadius) * Scale;
+            dc.DrawEllipse(i == _corner ? Brushes.Gold : Brushes.White, pen, points[i], radius, radius);
         }
 
         if (label is not null)
@@ -114,6 +118,8 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         if (!Editing || Grid is not { } grid)
             return;
 
+        _corner = null;
+        InvalidateVisual();
         var mouse = Mouse(e);
         if (Selected is { } zone)
         {
@@ -172,24 +178,79 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         InvalidateVisual();
     }
 
-    private void MoveCorner(Zone zone, DesktopGrid grid, IReadOnlyList<GridPoint> start, int corner, Point mouse)
+    private void MoveCorner(Zone zone, DesktopGrid grid, IReadOnlyList<GridPoint> start, int corner, Point mouse) =>
+        MoveCorner(zone, grid, start, corner, grid.Snap(mouse.X, mouse.Y));
+
+    private void MoveCorner(Zone zone, DesktopGrid grid, IReadOnlyList<GridPoint> start, int corner, GridPoint to)
     {
         GridPoint[] moved = [.. start];
-        moved[corner] = grid.Snap(mouse.X, mouse.Y);
+        moved[corner] = to;
         // An invalid shape is ignored, so the zone keeps its last valid one.
         if (IsOnScreen(moved[corner], grid) && Zone.IsValidShape(moved))
             zone.Corners = moved;
     }
 
-    private void MoveZone(Zone zone, DesktopGrid grid, Layout start, Vector by)
+    private void MoveZone(Zone zone, DesktopGrid grid, Layout start, Vector by) =>
+        MoveZone(zone, grid, start, (int)Math.Round(by.X / grid.CellWidth), (int)Math.Round(by.Y / grid.CellHeight));
+
+    private void MoveZone(Zone zone, DesktopGrid grid, Layout start, int columns, int rows)
     {
-        var columns = (int)Math.Round(by.X / grid.CellWidth);
-        var rows = (int)Math.Round(by.Y / grid.CellHeight);
-        GridPoint[] moved = [.. start.Corners.Select(p => new GridPoint(p.Column + columns, p.Row + rows))];
-        if (!moved.All(p => IsOnScreen(p, grid)) || !Zone.IsValidShape(moved))
+        var moved = new Zone { Corners = start.Corners, LabelAt = start.LabelAt };
+        moved.Move(columns, rows);
+        if (moved.Corners.All(p => IsOnScreen(p, grid)) && Zone.IsValidShape(moved.Corners))
+            (zone.Corners, zone.LabelAt) = (moved.Corners, moved.LabelAt);
+    }
+
+    // Editing with the keyboard
+
+    /// <summary>Goes from the whole zone through its corners and back.</summary>
+    public void PickNextCorner()
+    {
+        if (Selected is not { } zone)
             return;
-        zone.Corners = moved;
-        zone.LabelAt = start.LabelAt is { } at ? new LabelPoint(at.Column + columns, at.Row + rows) : null;
+        _corner = _corner is not { } corner ? 0 : corner + 1 < zone.Corners.Count ? corner + 1 : null;
+        InvalidateVisual();
+    }
+
+    /// <summary>Moves the picked corner, or else the zone, by grid cells.</summary>
+    public void MovePicked(int columns, int rows) => ChangeByKey("arrows", (zone, grid) =>
+    {
+        if (_corner is { } corner)
+            MoveCorner(zone, grid, zone.Corners, corner, new GridPoint(zone.Corners[corner].Column + columns, zone.Corners[corner].Row + rows));
+        else
+            MoveZone(zone, grid, Layout.Of(zone), columns, rows);
+    });
+
+    /// <summary>Adds a corner halfway to the next one and picks it. An edge of one cell has no room for it.</summary>
+    public void AddCorner() => ChangeByKey(null, (zone, _) =>
+    {
+        if (_corner is not { } corner)
+            return;
+        GridPoint a = zone.Corners[corner], b = zone.Corners[(corner + 1) % zone.Corners.Count];
+        var more = zone.Corners.ToList();
+        more.Insert(corner + 1, new GridPoint((a.Column + b.Column) / 2, (a.Row + b.Row) / 2));
+        if (Zone.IsValidShape(more))
+            (zone.Corners, _corner) = (more, corner + 1);
+    });
+
+    public void RemoveCorner() => ChangeByKey(null, (zone, _) =>
+    {
+        if (_corner is not { } corner)
+            return;
+        GridPoint[] rest = [.. zone.Corners.Where((_, i) => i != corner)];
+        if (Zone.IsValidShape(rest))
+            (zone.Corners, _corner) = (rest, null);
+    });
+
+    private void ChangeByKey(string? key, Action<Zone, DesktopGrid> change)
+    {
+        if (!Editing || _drag is not null || Selected is not { } zone || Grid is not { } grid)
+            return;
+        var before = zone.Corners;
+        change(zone, grid);
+        InvalidateVisual();
+        if (zone.Corners != before)
+            LayoutChanged?.Invoke(key);
     }
 
     private void MoveLabel(Zone zone, DesktopGrid grid, Point anchor)
@@ -231,8 +292,9 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
             return;
 
         zone.Corners = rest;
+        _corner = null;
         InvalidateVisual();
-        LayoutChanged?.Invoke();
+        LayoutChanged?.Invoke(null);
     }
 
     /// <summary>The bottom right grid corner that is still on screen.</summary>
@@ -244,7 +306,8 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         _drag = new Drag(Layout.Of(Selected!), move);
         CaptureMouse();
     }
-    private void EndDrag()
+
+    public void EndDrag()
     {
         if (_drag is not { } drag)
             return;
@@ -252,7 +315,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         _drag = null; // Before releasing: that raises LostMouseCapture, which comes back here.
         ReleaseMouseCapture();
         if (Selected is { } zone && (Layout.Of(zone) with { Corners = drag.Before.Corners } != drag.Before || !zone.Corners.SequenceEqual(drag.Before.Corners)))
-            LayoutChanged?.Invoke();
+            LayoutChanged?.Invoke(null);
     }
 
     private Point Mouse(MouseEventArgs e)

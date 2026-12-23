@@ -1,6 +1,6 @@
-# Regenerates desktop-zones.ico from the shapes in desktop-zones.svg (keep the two in step).
+# Regenerates deskcells.ico from the shapes in deskcells.svg (keep the two in step).
 # Every size is drawn from the vector shapes, with the straight edges moved to whole pixels.
-param([string]$Path = "$PSScriptRoot\desktop-zones.ico")
+param([string]$Path = "$PSScriptRoot\deskcells.ico")
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName PresentationCore, WindowsBase

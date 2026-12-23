@@ -1,4 +1,4 @@
-namespace DesktopZones.Tests;
+namespace DeskCells.Tests;
 
 public class DesktopGridTests
 {

@@ -5,12 +5,12 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 $A = [Windows.Automation.AutomationElement]
 # Writes the fixture zone, then the shortcut takes over.
 & "$PSScriptRoot\Start-App.ps1"; if ($LASTEXITCODE) { exit 1 }
-$first = Get-Process DesktopZones; $exe = $first.Path; $data = "$env:TEMP\DesktopZones-poc\zones.json"
+$first = Get-Process DeskCells; $exe = $first.Path; $data = "$env:TEMP\DeskCells-poc\zones.json"
 Start-Check
-$lnk = "$env:TEMP\DesktopZones-poc\Desktop Zones.lnk"
+$lnk = "$env:TEMP\DeskCells-poc\DeskCells.lnk"
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut($lnk); $s.TargetPath = $exe; $s.Arguments = "--data `"$data`""; $s.Save()
 
-function Apps { @(Get-Process DesktopZones -ErrorAction SilentlyContinue) }
+function Apps { @(Get-Process DeskCells -ErrorAction SilentlyContinue) }
 function Settings($id) {
     $byPid = New-Object Windows.Automation.PropertyCondition $A::ProcessIdProperty, $id
     $byId = New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, 'ExitButton'
@@ -57,7 +57,7 @@ try {
     Check '5 launches at once: one process, one settings window' ($one -and @(Settings (Apps)[0].Id).Count -eq 1) "processes=$((Apps).Count)"
 } catch { Check 'run completed' $false "$_ $($_.InvocationInfo.ScriptLineNumber)" }
 finally {
-    Get-Process DesktopZones -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 300
+    Get-Process DeskCells -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 300
     Remove-Item $lnk
     if (Exposed) { [Poc]::WinD(); Start-Sleep -Milliseconds 800 }
     Stop-Check

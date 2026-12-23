@@ -39,7 +39,7 @@ public static class Poc
         using (var g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); }
         return b;
     }
-    public static IntPtr Overlay() { return FindWindow(null, "Desktop Zones Overlay"); }
+    public static IntPtr Overlay() { return FindWindow(null, "DeskCells Overlay"); }
     public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
     public static int IdleMs()
     {

@@ -1,8 +1,8 @@
-namespace DesktopZones.Tests;
+namespace DeskCells.Tests;
 
 public sealed class ZoneStoreTests : IDisposable
 {
-    private readonly string _folder = Directory.CreateTempSubdirectory("DesktopZonesTests").FullName;
+    private readonly string _folder = Directory.CreateTempSubdirectory("DeskCellsTests").FullName;
     private string File_ => Path.Combine(_folder, "sub", "zones.json");
 
     public void Dispose() => Directory.Delete(_folder, recursive: true);

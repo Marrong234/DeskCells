@@ -3,11 +3,11 @@
 # -Steps assumes the current scale is the recommended one (step 0).
 param([int[]]$Steps = @(0), [int[]]$Sizes = @(32, 48, 96))
 . "$PSScriptRoot\Common.ps1"
-[void](Get-Process DesktopZones -ErrorAction Stop)
+[void](Get-Process DeskCells -ErrorAction Stop)
 Start-Check
 $dpi0 = [Poc]::MonitorDpi(); $size0 = [Explorer]::IconSize(); $saved = [Explorer]::Backup()
 if ($saved.Count -eq 0) { 'no icons read, stopping'; exit 1 }
-$file = "$env:LOCALAPPDATA\DesktopZones-icon-backup-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
+$file = "$env:LOCALAPPDATA\DeskCells-icon-backup-$(Get-Date -Format yyyyMMdd-HHmmss).txt"
 @("size=$size0") + $saved | Out-File $file -Encoding utf8
 "backup: $($saved.Count) icons, size $size0, dpi $dpi0"
 function Positions { [Explorer]::Backup() | ForEach-Object { $a = $_.Split('|'); , @([int]$a[0], [int]$a[1]) } }

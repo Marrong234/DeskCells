@@ -1,6 +1,6 @@
-# PoC 1: window styles, idle CPU and memory. Needs a running DesktopZones.exe.
+# PoC 1: window styles, idle CPU and memory. Needs a running DeskCells.exe.
 Add-Type -Path "$PSScriptRoot\Native.cs" -ReferencedAssemblies System.Drawing
-$p = Get-Process DesktopZones -ErrorAction Stop
+$p = Get-Process DeskCells -ErrorAction Stop
 $h = [Poc]::Overlay(); $ex = [Poc]::GetWindowLong($h, -20)
 foreach ($s in @{ LAYERED = 0x80000; TRANSPARENT = 0x20; NOACTIVATE = 0x8000000; TOOLWINDOW = 0x80 }.GetEnumerator()) { "$($s.Key): $(($ex -band $s.Value) -ne 0)" }
 "APPWINDOW: $(($ex -band 0x40000) -ne 0)  TOPMOST: $(($ex -band 8) -ne 0)"

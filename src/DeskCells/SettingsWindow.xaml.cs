@@ -1,0 +1,508 @@
+using System.ComponentModel;
+using System.IO;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Win32;
+using Windows.Win32;
+using Windows.Win32.UI.WindowsAndMessaging;
+
+namespace DeskCells;
+
+/// <summary>Edits the zones. Every change is saved without asking and can be undone.</summary>
+public partial class SettingsWindow : Window
+{
+    private const double MinPartsHeight = 466;
+    private const double HintHeight = 90; // With its margins.
+    private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(250);
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
+    private static readonly string[] NewZoneColors = ["#00C8FF", "#4CAF50", "#FFC107", "#FF5722", "#E91E63", "#9C27B0"];
+
+    private readonly OverlayWindow _overlay;
+    private readonly List<Zone> _zones;
+    private readonly ZoneStore _store;
+    private bool _loading = true; // While controls are filled in, so that does not count as an edit.
+    private bool _editing;
+    private bool _closed;
+
+    /// <summary>Copies of all zones, and which one was selected.</summary>
+    private sealed record State(IReadOnlyList<Zone> Zones, int Selected);
+
+    private readonly History<State>? _history; // Null only while the constructor fills in the list.
+    private readonly DispatcherTimer _saveTimer = new(); // Runs only while there is something left to save.
+
+    internal SettingsWindow(OverlayWindow overlay, List<Zone> zones, ZoneStore store)
+    {
+        (_overlay, _zones, _store) = (overlay, zones, store);
+        InitializeComponent();
+        _saveTimer.Tick += (_, _) => SaveNow();
+
+        AutostartBox.IsChecked = Autostart.Enabled;
+        FontBox.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Order().ToList();
+        FontSizeBox.ItemsSource = Enumerable.Range(Zone.MinFontSize, Zone.MaxFontSize - Zone.MinFontSize + 1).ToList();
+        ThemeBox.ItemsSource = SettingsTheme.All
+            .Select(t => KeyValuePair.Create(t.Name, t.Name switch { "Dock" => "Dock (light)", "Orbit" => "Orbit (dark)", var name => name }))
+            .Prepend(KeyValuePair.Create(SettingsTheme.Auto, "Auto")).ToList();
+        ThemeBox.SelectedValue = SettingsTheme.All.Any(t => t.Name == store.Theme) ? store.Theme : SettingsTheme.Auto;
+        _loading = false;
+
+        // Icons fill up from the left, so stay out of the way on the right.
+        ApplyTheme();
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height - 48);
+        Left = SystemParameters.WorkArea.Right - Width - 24;
+        Top = SystemParameters.WorkArea.Top + 24;
+
+        ZoneList.ItemsSource = _zones;
+        ZoneList.SelectedItem = overlay.Zones.Selected ?? _zones.FirstOrDefault();
+        ShowSelected();
+        _history = new(Snapshot());
+        ZoneColor.Picked += color => Edit(zone =>
+        {
+            zone.Color = color!;
+            ZoneList.Items.Refresh();
+        });
+        FontColor.Picked += color => Edit(zone => zone.FontColor = color);
+        LabelColor.Picked += color => Edit(zone => zone.LabelColor = color);
+        overlay.Zones.SelectionChanged += OnOverlaySelection;
+        overlay.Zones.LayoutChanged += Changed;
+        overlay.Zones.NameEditRequested += EditName;
+        SystemEvents.UserPreferenceChanged += OnWindowsSettingChanged;
+        ShowHistory();
+        Loaded += (_, _) => (_zones.Count == 0 ? AddButton : (UIElement)ZoneList).Focus();
+    }
+
+    private Zone? Current => ZoneList.SelectedItem as Zone;
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (!_saveTimer.IsEnabled || SaveNow())
+            return;
+        e.Cancel = MessageBox.Show(this, $"{SaveProblemText.Text}\n\nClose anyway? The last changes are lost when DeskCells quits.",
+            Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _closed = true;
+        _saveTimer.Stop();
+        SetEditing(false);
+        _overlay.Zones.SelectionChanged -= OnOverlaySelection;
+        _overlay.Zones.LayoutChanged -= Changed;
+        _overlay.Zones.NameEditRequested -= EditName;
+        SystemEvents.UserPreferenceChanged -= OnWindowsSettingChanged;
+        base.OnClosed(e);
+    }
+
+    // Theme
+
+    private void OnWindowsSettingChanged(object sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category == UserPreferenceCategory.General)
+            Dispatcher.BeginInvoke(ApplyTheme);
+    }
+
+    private void ThemeBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+        var name = (string)ThemeBox.SelectedValue;
+        _store.Theme = name == SettingsTheme.Auto ? null : name;
+        ApplyTheme();
+        SaveNow();
+    }
+
+    private void ApplyTheme() => SettingsTheme.Find(_store.Theme).ApplyTo(Resources);
+
+    // Selected zone
+
+    private void OnOverlaySelection() => ZoneList.SelectedItem = _overlay.Zones.Selected;
+
+    private void ZoneList_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+        ShowSelected();
+        _history?.Replace(Snapshot()); // So that undo comes back to the zone that was changed.
+    }
+
+    /// <summary>After zones were added or removed. The list drops its selection on the way, which must not end editing.</summary>
+    private void ShowZones(Zone? selected)
+    {
+        _loading = true;
+        ZoneList.Items.Refresh();
+        ZoneList.SelectedItem = selected;
+        _loading = false;
+        ShowSelected();
+    }
+
+    private void ShowSelected()
+    {
+        _overlay.Zones.Selected = Current;
+        DeleteButton.IsEnabled = DuplicateButton.IsEnabled = EditButton.IsEnabled = ShapeCard.IsEnabled = LabelCard.IsEnabled = Current is not null;
+        if (Current is null)
+            SetEditing(false);
+        else
+            ZoneList.ScrollIntoView(Current);
+
+        _loading = true;
+        var zone = Current ?? new Zone();
+        NameBox.Text = zone.Name;
+        ZoneColor.Color = Current?.Color;
+        ThicknessSlider.Value = zone.Thickness;
+        BorderTransparencySlider.Value = zone.BorderTransparency;
+        FillTransparencySlider.Value = zone.FillTransparency;
+        RoundBox.IsChecked = zone.Rounded;
+        SquareBox.IsChecked = !zone.Rounded;
+        FontBox.SelectedItem = zone.FontFamily;
+        FontSizeBox.SelectedItem = (int)Math.Round(zone.FontSize);
+        FontColor.Color = zone.FontColor;
+        LabelColor.Color = zone.LabelColor;
+        _loading = false;
+        ShowDerived();
+    }
+
+    /// <summary>Everything that only shows the zones and cannot be edited.</summary>
+    private void ShowDerived()
+    {
+        ZoneCount.Text = $"{_zones.Count}";
+        NoZones.Visibility = _zones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        AddButton.Style = (Style)FindResource(_zones.Count == 0 ? "Primary" : typeof(Button)); // The only thing to do.
+        if (Current is { } zone)
+        {
+            FontColor.AutoColor = $"#{ZonePainter.AutoInk(ZonePainter.LabelBack(zone)).ToString()[3..]}";
+            LabelColor.AutoColor = zone.Color;
+        }
+        else
+        {
+            FontColor.AutoColor = LabelColor.AutoColor = null;
+        }
+
+        ThicknessText.Text = $"{ThicknessSlider.Value} px";
+        BorderTransparencyText.Text = $"{BorderTransparencySlider.Value}%";
+        FillTransparencyText.Text = $"{FillTransparencySlider.Value}%";
+    }
+
+    /// <summary>Quick changes in a row with the same key are undone together.</summary>
+    private void Edit(Action<Zone> change, string? key = null)
+    {
+        if (_loading || Current is not { } zone)
+            return;
+        change(zone);
+        Changed(key);
+    }
+
+    private void Changed(string? key = null)
+    {
+        _overlay.Zones.InvalidateVisual();
+        ShowDerived();
+        _history!.Record(Snapshot(), key, DateTime.UtcNow);
+        ShowHistory();
+        if (key is null)
+            SaveNow();
+        else
+            SaveSoon(SaveDelay);
+    }
+
+    // Undo
+
+    private State Snapshot() => new([.. _zones.Select(z => z.Copy())], ZoneList.SelectedIndex);
+
+    private void ShowHistory() => (UndoButton.IsEnabled, RedoButton.IsEnabled) = (_history!.CanUndo, _history.CanRedo);
+
+    private void Undo_Click(object sender, RoutedEventArgs e) => Undo();
+
+    private void Redo_Click(object sender, RoutedEventArgs e) => Redo();
+
+    private void Undo()
+    {
+        _overlay.Zones.EndDrag(); // Counts as a change of its own.
+        if (_history!.CanUndo)
+            Restore(_history.Undo());
+    }
+
+    private void Redo()
+    {
+        _overlay.Zones.EndDrag();
+        if (_history!.CanRedo)
+            Restore(_history.Redo());
+    }
+
+    private void Restore(State state)
+    {
+        _zones.Clear();
+        _zones.AddRange(state.Zones.Select(z => z.Copy()));
+        ShowZones(_zones.ElementAtOrDefault(state.Selected) ?? _zones.FirstOrDefault());
+        _overlay.Zones.InvalidateVisual();
+        ShowHistory();
+        SaveNow();
+    }
+
+    // Saving
+
+    private void SaveSoon(TimeSpan delay)
+    {
+        _saveTimer.Stop();
+        _saveTimer.Interval = delay;
+        _saveTimer.Start();
+    }
+
+    /// <summary>False if it failed; then the window says so and keeps trying.</summary>
+    private bool SaveNow()
+    {
+        try
+        {
+            _store.Save(_zones);
+            _saveTimer.Stop();
+            SaveProblem.Visibility = Visibility.Collapsed;
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            SaveProblemText.Text = $"Your last changes could not be saved. DeskCells keeps trying. {e.Message}";
+            SaveProblem.Visibility = Visibility.Visible;
+            SaveSoon(RetryDelay);
+            return false;
+        }
+    }
+
+    private void SaveAgain_Click(object sender, RoutedEventArgs e) => SaveNow();
+
+    // Controls
+
+    private void NameBox_TextChanged(object sender, TextChangedEventArgs e) => Edit(zone =>
+    {
+        zone.Name = NameBox.Text;
+        ZoneList.Items.Refresh();
+    }, "name");
+
+    private void Slider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Edit(zone =>
+    {
+        zone.Thickness = (int)ThicknessSlider.Value;
+        zone.BorderTransparency = (int)BorderTransparencySlider.Value;
+        zone.FillTransparency = (int)FillTransparencySlider.Value;
+    }, ((Slider)sender).Name);
+
+    private void Corners_Changed(object sender, RoutedEventArgs e) => Edit(zone => zone.Rounded = RoundBox.IsChecked == true);
+
+    private void FontBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
+        zone.FontFamily = FontBox.SelectedItem as string ?? zone.FontFamily);
+
+    private void FontSizeBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
+        zone.FontSize = FontSizeBox.SelectedItem as int? ?? zone.FontSize);
+
+    private void ResetLabel_Click(object sender, RoutedEventArgs e) => Edit(zone => (zone.LabelAt, zone.LabelWidth, zone.LabelHeight) = (null, null, null));
+
+    private void EditName()
+    {
+        Activate();
+        NameBox.Focus();
+        NameBox.SelectAll();
+    }
+
+    private void Add_Click(object sender, RoutedEventArgs e)
+    {
+        // Around the middle of the screen, away from the icons that fill up from the left.
+        GridPoint middle = new(8, 4);
+        if (_overlay.Zones.Grid is { } grid)
+        {
+            var last = _overlay.Zones.LastCorner(grid);
+            middle = new(Math.Max(2, last.Column / 2), Math.Max(1, last.Row / 2));
+        }
+
+        int left = middle.Column - 2, right = middle.Column + 2, top = middle.Row - 1, bottom = middle.Row + 1;
+        var zone = new Zone
+        {
+            Name = $"Zone {_zones.Count + 1}",
+            Color = NewZoneColors[_zones.Count % NewZoneColors.Length],
+            Corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)],
+        };
+        AddZone(zone);
+    }
+
+    private void Duplicate_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } zone)
+            return;
+        var copy = zone.Copy();
+        copy.Name = $"{zone.Name} copy";
+        if (copy.Name.Length > NameBox.MaxLength)
+            copy.Name = zone.Name;
+
+        // One cell further, or back if that leaves the screen, so that both can be seen.
+        var last = _overlay.Zones.Grid is { } grid ? _overlay.Zones.LastCorner(grid) : new GridPoint(int.MaxValue, int.MaxValue);
+        copy.Move(zone.Corners.Max(p => p.Column) < last.Column ? 1 : -1, zone.Corners.Max(p => p.Row) < last.Row ? 1 : -1);
+        AddZone(copy);
+    }
+
+    /// <summary>Goes straight on to shaping it on the desktop, where it might be hidden behind other windows.</summary>
+    private void AddZone(Zone zone)
+    {
+        _zones.Add(zone);
+        ShowZones(zone);
+        Changed();
+        StartEditing(EditName);
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (Current is not { } zone || MessageBox.Show(this, $"Delete the zone '{zone.Name}'? Your icons stay where they are.",
+                Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+        var index = _zones.IndexOf(zone);
+        _zones.Remove(zone);
+        ShowZones(_zones.ElementAtOrDefault(Math.Min(index, _zones.Count - 1)));
+        Changed();
+    }
+
+    // Editing on the desktop
+
+    private void Edit_Click(object sender, RoutedEventArgs e)
+    {
+        if (_editing)
+            SetEditing(false);
+        else
+            StartEditing(() => ShapeKeys.Focus());
+    }
+
+    private async void StartEditing(Action focus)
+    {
+        if (!_editing)
+        {
+            // Show the desktop. This window hides meanwhile: the shell would later put every window it minimized
+            // back to its old size and place.
+            SetEditing(true);
+            WindowState = WindowState.Normal;
+            Hide();
+            Shell().MinimizeAll();
+            await Task.Delay(500); // The shell minimizes asynchronously and does not report when it is done.
+            if (_closed)
+                return;
+            Show();
+            Activate();
+        }
+
+        if (_editing)
+            focus();
+    }
+
+    // The button stands for the shape: pressing it with Space or Enter picks the next corner.
+    private void ShapeKeys_Click(object sender, RoutedEventArgs e) => _overlay.Zones.PickNextCorner();
+
+    private void ShapeKeys_KeyDown(object sender, KeyEventArgs e)
+    {
+        var shape = _overlay.Zones;
+        Action? action = e.Key switch
+        {
+            Key.Left => () => shape.MovePicked(-1, 0),
+            Key.Right => () => shape.MovePicked(1, 0),
+            Key.Up => () => shape.MovePicked(0, -1),
+            Key.Down => () => shape.MovePicked(0, 1),
+            Key.Insert => shape.AddCorner,
+            Key.Delete => shape.RemoveCorner,
+            _ => null,
+        };
+        action?.Invoke();
+        e.Handled = action is not null;
+    }
+
+    private static dynamic Shell() => Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", throwOnError: true)!)!;
+
+    private void SetEditing(bool editing)
+    {
+        if (_editing == editing)
+            return;
+        _editing = editing;
+        _overlay.SetEditing(editing);
+        EditButton.Content = editing ? "Done editing" : "Edit shape and label";
+        ShapeKeys.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
+        Height += editing ? HintHeight : -HintHeight;
+        FitParts();
+        Topmost = editing;
+        if (!editing)
+            Shell().UndoMinimizeAll();
+    }
+
+    // Keyboard
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        base.OnPreviewKeyDown(e);
+        // With a Korean or Japanese input method on, the real key is in ImeProcessedKey.
+        var key = e.Key == Key.ImeProcessed ? e.ImeProcessedKey : e.Key;
+        Action? action = (Keyboard.Modifiers, key) switch
+        {
+            (ModifierKeys.Control, Key.Z) => Undo,
+            (ModifierKeys.Control, Key.Y) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Z) => Redo,
+            (ModifierKeys.Control, Key.N) => () => Add_Click(this, e),
+            (ModifierKeys.Control, Key.D) => () => Duplicate_Click(this, e),
+            (ModifierKeys.None, Key.F2) when Current is not null => EditName,
+            _ => null,
+        };
+        if (action is null)
+            return;
+        e.Handled = true;
+        if (!e.IsRepeat || key is Key.Z or Key.Y)
+            action();
+    }
+
+    // Lists and the palette use Escape first.
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.Handled || !_editing || e.Key != Key.Escape)
+            return;
+        SetEditing(false);
+        e.Handled = true;
+    }
+
+    private void ZoneList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Delete)
+            return;
+        Delete_Click(sender, e);
+        e.Handled = true;
+    }
+
+    // Program
+
+    private void Autostart_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!_loading)
+            Autostart.Enabled = AutostartBox.IsChecked == true;
+    }
+
+    private void Minimize_Click(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void Maximize_Click(object sender, RoutedEventArgs e) =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        var maximized = WindowState == WindowState.Maximized;
+        MaximizeButton.ToolTip = maximized ? "Restore" : "Maximize";
+        AutomationProperties.SetName(MaximizeButton, maximized ? "Restore" : "Maximize");
+        MaximizeIcon.Data = Geometry.Parse(maximized ? "M0 3H8V11H0ZM3 3V0H11V8H8" : "M0 0H10V10H0Z");
+
+        // Windows pushes the frame of a maximized window past the screen edges; without a frame that would cut off content.
+        var frame = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSIZEFRAME) + PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXPADDEDBORDER);
+        Root.Margin = new Thickness(maximized ? frame / VisualTreeHelper.GetDpi(this).DpiScaleX : 0);
+    }
+
+    private void Scroller_SizeChanged(object sender, SizeChangedEventArgs e) => FitParts();
+
+    private void FitParts() => Parts.Height = Math.Max(MinPartsHeight + (_editing ? HintHeight : 0), Scroller.ActualHeight);
+
+    private void Close_Click(object sender, RoutedEventArgs e) => Close();
+
+    private void Exit_Click(object sender, RoutedEventArgs e)
+    {
+        Close(); // The user can stay if the last changes cannot be saved.
+        if (_closed)
+            Application.Current.Shutdown();
+    }
+}

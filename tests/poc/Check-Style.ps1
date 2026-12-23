@@ -2,11 +2,11 @@
 # Assumes 100% scale and icon size 48. Exit 1 on failure, 2 if skipped. -Shots <folder> saves pictures (they show the desktop).
 param($Shots)
 . "$PSScriptRoot\Common.ps1"
-$data = "$env:TEMP\DesktopZones-poc\zones.json"; [void](New-Item -ItemType Directory -Force (Split-Path $data))
+$data = "$env:TEMP\DeskCells-poc\zones.json"; [void](New-Item -ItemType Directory -Force (Split-Path $data))
 # Lines: top y=200, bottom y=500, left x=456, right x=836. The label is 80x20 on the top line.
 [IO.File]::WriteAllText($data, '{"version":1,"zones":[{"name":"Work","color":"#00C8FF","thickness":4,"labelWidth":80,"labelHeight":20,"corners":[{"column":6,"row":2},{"column":11,"row":2},{"column":11,"row":5},{"column":6,"row":5}]}]}')
 & "$PSScriptRoot\Start-App.ps1" -Settings -KeepData; if ($LASTEXITCODE) { exit 1 }
-$app = Get-Process DesktopZones
+$app = Get-Process DeskCells
 Start-Check
 $icons = [Explorer]::Icons()
 function At { $l = (Zone).labelAt; if ($l) { '{0:N2},{1:N2}' -f $l.column, $l.row } else { 'default' } }
@@ -67,8 +67,16 @@ try {
     Press '#FFFF00' $A::NameProperty
     Check 'text color from the palette' ((Zone).fontColor -eq '#FFFF00') (Zone).fontColor
 
+    # Four units of padding keep the text off (631,290).
+    (Find 'LabelColor').FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, 'OpenButton')).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 400
+    Press '#002060' $A::NameProperty
+    Check 'label background from the palette' ((Zone).labelColor -eq '#002060' -and [Poc]::Pixel(631, 290) -eq 'FF002060') "$((Zone).labelColor) $([Poc]::Pixel(631, 290))"
+
+    # The label spans x from 628, y 283-298.
+    Check 'label rounded too, but joined to the border' ([Poc]::Pixel(628, 283) -ne 'FF002060' -and [Poc]::Pixel(629, 296) -eq 'FF002060') "$([Poc]::Pixel(628, 283)) $([Poc]::Pixel(629, 296))"
+
     (Pattern 'FontSizeBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('{HOME}{DOWN 10}{ENTER}'); Start-Sleep -Milliseconds 300
-    (Pattern 'FontBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 300
+    (Pattern 'FontBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 300; Shot 'fonts'
     [Windows.Forms.SendKeys]::SendWait('{HOME}{ENTER}'); Start-Sleep -Milliseconds 300; $z = Zone
     Check 'font and size saved' ($z.fontSize -eq 18 -and $z.fontFamily -ne 'Segoe UI') "$($z.fontFamily) $($z.fontSize)"
 
@@ -80,13 +88,13 @@ try {
 
     $before = Get-Content $data -Raw -Encoding UTF8
     Stop-Process -Id $app.Id -Force; Start-Sleep -Milliseconds 500
-    & "$PSScriptRoot\Start-App.ps1" -KeepData; $app = Get-Process DesktopZones; Start-Sleep 1
+    & "$PSScriptRoot\Start-App.ps1" -KeepData; $app = Get-Process DeskCells; Start-Sleep 1
     if (-not (Exposed)) { [Poc]::WinD(); Start-Sleep -Milliseconds 1200 }; Shot 'restart'
     Check 'drawn again after a restart, file unchanged' ([Poc]::Pixel(700, 300) -eq 'FF7030A0' -and $before -eq (Get-Content $data -Raw -Encoding UTF8)) ([Poc]::Pixel(700, 300))
     Check 'icons did not move' (-not (Compare-Object $icons ([Explorer]::Icons()))) "icons=$($icons.Count)"
 } catch { Check 'run completed' $false "$_ $($_.InvocationInfo.ScriptLineNumber)" }
 finally {
-    Get-Process DesktopZones -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 300
+    Get-Process DeskCells -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 300
     if (Exposed) { [Poc]::WinD(); Start-Sleep -Milliseconds 800 }
     Stop-Check
 }

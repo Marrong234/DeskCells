@@ -2,7 +2,7 @@ using System.IO;
 using System.Windows;
 using Windows.Win32;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 public partial class App : Application
 {
@@ -14,7 +14,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
 
-        _showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DesktopZones.ShowSettings", out var first);
+        _showSettings = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\DeskCells.ShowSettings", out var first);
         if (!first)
         {
             // Only the process the user just started may take the foreground, so pass that right on.
@@ -33,7 +33,7 @@ public partial class App : Application
         overlay.Show();
 
         if (store.BackupPath is { } backup)
-            MessageBox.Show($"구역 파일에 읽을 수 없는 내용이 있습니다. 원본은 여기에 보관했습니다.\n{backup}", "Desktop Zones");
+            MessageBox.Show($"Part of the zone file could not be read. The original was kept here:\n{backup}", "DeskCells");
 
         void ShowSettings()
         {

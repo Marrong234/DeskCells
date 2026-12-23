@@ -1,6 +1,6 @@
 using System.Text.RegularExpressions;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>A place on the icon grid that need not be a grid corner.</summary>
 internal readonly record struct LabelPoint(double Column, double Row);
@@ -26,21 +26,38 @@ internal sealed partial class Zone
 
     public IReadOnlyList<GridPoint> Corners { get; set; } = [];
 
-    // The name label. Sizes are in 96-DPI units. A null color contrasts with the zone, a null size fits the text.
+    // The name label. Sizes are in 96-DPI units. A null size fits the text.
     public string FontFamily { get; set; } = "Segoe UI";
     public double FontSize { get; set; } = 11;
+
+    /// <summary>Null is black or white, whichever contrasts with the background.</summary>
     public string? FontColor { get; set; }
+
+    /// <summary>The background; null follows the border, including its transparency.</summary>
+    public string? LabelColor { get; set; }
+
     public double? LabelWidth { get; set; }
     public double? LabelHeight { get; set; }
 
     /// <summary>The label sticks to the outline at the point nearest to this one; null means the top left corner.</summary>
     public LabelPoint? LabelAt { get; set; }
 
+    /// <summary>Shares the corners, which are only ever replaced as a whole.</summary>
+    public Zone Copy() => (Zone)MemberwiseClone();
+
+    /// <summary>Moves the outline and, with it, the label.</summary>
+    public void Move(int columns, int rows)
+    {
+        Corners = [.. Corners.Select(p => new GridPoint(p.Column + columns, p.Row + rows))];
+        LabelAt = LabelAt is { } at ? new LabelPoint(at.Column + columns, at.Row + rows) : null;
+    }
+
     public bool IsValid() =>
         Name is not null && Color is not null && IsValidColor(Color) &&
         Thickness is >= 1 and <= MaxThickness && Corners is not null && IsValidShape(Corners) &&
         BorderTransparency is >= 0 and <= MaxBorderTransparency && FillTransparency is >= 0 and <= 100 &&
         IsValidFont(FontFamily) && FontSize is >= MinFontSize and <= MaxFontSize && (FontColor is null || IsValidColor(FontColor)) &&
+        (LabelColor is null || IsValidColor(LabelColor)) &&
         LabelWidth is null or (>= 1 and <= MaxLabelSize) && LabelHeight is null or (>= 1 and <= MaxLabelSize) &&
         LabelAt is null or { Column: >= -MaxCoordinate and <= MaxCoordinate, Row: >= -MaxCoordinate and <= MaxCoordinate };
 
@@ -48,6 +65,14 @@ internal sealed partial class Zone
     private static bool IsValidFont(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 100 && name.IndexOfAny(['/', '\\', ':', '#']) < 0;
 
     public static bool IsValidColor(string color) => ColorPattern().IsMatch(color);
+
+    /// <summary>What the user typed as "#RRGGBB", with the # optional; null if it is no color.</summary>
+    public static string? ToColor(string typed)
+    {
+        typed = typed.Trim();
+        var color = typed.StartsWith('#') ? typed : "#" + typed;
+        return IsValidColor(color) ? color.ToUpperInvariant() : null;
+    }
 
     /// <summary>True for a simple polygon: at least three corners and no edge touching or crossing another.</summary>
     public static bool IsValidShape(IReadOnlyList<GridPoint> c)

@@ -2,25 +2,28 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 
-namespace DesktopZones;
+namespace DeskCells;
 
-/// <summary>Draws one zone in physical pixels. Shared by the desktop and the preview in the settings.</summary>
+/// <summary>Draws one zone in physical pixels.</summary>
 internal static class ZonePainter
 {
     // Icon images start 14 units from a cell's side, so an arc this size still clears them.
     private const double CornerRadius = 20;
+    private const double LabelRadius = 8;
 
     public sealed record Label(FormattedText Text, LabelSpot Spot);
 
     public static Color Parse(string color) => (Color)ColorConverter.ConvertFromString(color);
 
-    /// <summary>The label color: the chosen one, or black or white, whichever is easier to read on the zone's color.</summary>
+    public static Color LabelBack(Zone zone) => Parse(zone.LabelColor ?? zone.Color);
+
+    /// <summary>The label's text color: the chosen one, or black or white, whichever is easier to read.</summary>
     public static Color Ink(Zone zone)
     {
-        var back = Parse(zone.Color);
-        return zone.FontColor is { } chosen ? Parse(chosen)
-            : back.R * 0.3 + back.G * 0.59 + back.B * 0.11 > 140 ? Colors.Black : Colors.White;
+        return zone.FontColor is { } chosen ? Parse(chosen) : AutoInk(LabelBack(zone));
     }
+
+    public static Color AutoInk(Color back) => back.R * 0.3 + back.G * 0.59 + back.B * 0.11 > 140 ? Colors.Black : Colors.White;
 
     public static Geometry Outline(Zone zone, Point[] points, double scale) =>
         ZoneOutline.Build(points, zone.Rounded ? CornerRadius * scale : 0);
@@ -41,9 +44,29 @@ internal static class ZonePainter
             return;
         var box = label.Spot.Box;
         dc.PushTransform(new MatrixTransform(label.Spot.Transform));
-        dc.DrawRectangle(border, null, box);
+        var back = zone.LabelColor is null ? border : new SolidColorBrush(LabelBack(zone));
+        dc.DrawGeometry(back, null, LabelShape(label.Spot, zone.Rounded ? LabelRadius * scale : 0));
         dc.DrawText(label.Text, new Point(box.X + (box.Width - label.Text.Width) / 2, box.Y + (box.Height - label.Text.Height) / 2));
         dc.Pop();
+    }
+
+    /// <summary>Rounds only the corners away from the line, so that the label stays joined to it.</summary>
+    private static Geometry LabelShape(LabelSpot spot, double radius)
+    {
+        var box = spot.Box;
+        radius = Math.Min(radius, Math.Min(box.Width / 2, box.Height));
+        var (near, far) = spot.IsAbove ? (box.Bottom, box.Top) : (box.Top, box.Bottom);
+        var inward = spot.IsAbove ? radius : -radius;
+        var turn = spot.IsAbove ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
+        var geometry = new StreamGeometry();
+        using var g = geometry.Open();
+        g.BeginFigure(new Point(box.Left, near), isFilled: true, isClosed: true);
+        g.LineTo(new Point(box.Left, far + inward), false, false);
+        g.ArcTo(new Point(box.Left + radius, far), new Size(radius, radius), 0, false, turn, false, false);
+        g.LineTo(new Point(box.Right - radius, far), false, false);
+        g.ArcTo(new Point(box.Right, far + inward), new Size(radius, radius), 0, false, turn, false, false);
+        g.LineTo(new Point(box.Right, near), false, false);
+        return geometry;
     }
 
     /// <summary>Null when the zone has no name. The anchor is where the user put the label, if anywhere.</summary>

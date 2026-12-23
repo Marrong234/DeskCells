@@ -9,7 +9,7 @@ using Windows.Win32;
 using Windows.Win32.Foundation;
 using Windows.Win32.UI.Controls.Dialogs;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>A color field with a palette laid out like the one in Excel, with the Windows color dialog behind "more".</summary>
 public partial class ColorPicker : UserControl
@@ -25,6 +25,8 @@ public partial class ColorPicker : UserControl
     private static readonly COLORREF[] Custom = [.. Enumerable.Repeat(new COLORREF(0xFFFFFF), 16)];
 
     private string? _color;
+    private string? _autoColor;
+    private bool _isValid = true; // The text in the field.
     private bool _showing; // While the text is set from code, so that does not count as typing.
 
     public ColorPicker()
@@ -40,6 +42,7 @@ public partial class ColorPicker : UserControl
         foreach (var color in Standard)
             AddSwatch(StandardColors, color);
         AllowAuto = false;
+        AutoButton.Content = AutoText;
         Color = null;
     }
 
@@ -50,6 +53,20 @@ public partial class ColorPicker : UserControl
     {
         get => AutoButton.Visibility == Visibility.Visible;
         set => AutoButton.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>What automatic is called.</summary>
+    public string AutoText { get; set => AutoButton.Content = field = value; } = "Automatic";
+
+    /// <summary>The color that automatic currently stands for.</summary>
+    public string? AutoColor
+    {
+        get => _autoColor;
+        set
+        {
+            _autoColor = value;
+            ShowSample();
+        }
     }
 
     /// <summary>Shown on the button. Setting it does not raise <see cref="Picked"/>.</summary>
@@ -66,36 +83,64 @@ public partial class ColorPicker : UserControl
 
     private void ShowSample()
     {
-        Sample.Visibility = _color is null ? Visibility.Collapsed : Visibility.Visible;
-        Sample.Background = _color is null ? null : new SolidColorBrush(Parse(_color));
-        Field.SetResourceReference(Border.BorderBrushProperty, "Line");
+        var shown = _color ?? (AllowAuto ? AutoColor : null);
+        Sample.Visibility = shown is null ? Visibility.Collapsed : Visibility.Visible;
+        Sample.Background = shown is null ? null : new SolidColorBrush(Parse(shown));
     }
 
     private void ShowText()
     {
         _showing = true;
-        ColorBox.Text = _color ?? (AllowAuto ? "자동" : "");
+        ColorBox.Text = _color ?? (AllowAuto ? AutoText : "");
         _showing = false;
+        _isValid = true;
+        ShowField();
     }
+
+    /// <summary>The state of the field: wrong text, typing, or under the mouse.</summary>
+    private void ShowField()
+    {
+        var typing = ColorBox.IsKeyboardFocused;
+        Problem.IsOpen = typing && !_isValid;
+        if (!_isValid)
+            Field.BorderBrush = Brushes.Red;
+        else
+            Field.SetResourceReference(Border.BorderBrushProperty, typing ? "Accent" : Field.IsMouseOver ? "Muted" : "Edge");
+    }
+
+    private void Field_Changed(object sender, MouseEventArgs e) => ShowField();
 
     private void ColorBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         if (_showing)
             return;
-        if (!Zone.IsValidColor(ColorBox.Text))
-        {
-            Field.BorderBrush = Brushes.Red; // Still being typed; the last valid color stays.
+        var color = Zone.ToColor(ColorBox.Text);
+        _isValid = color is not null; // If not, it is still being typed; the last valid color stays.
+        ShowField();
+        if (color is null || color == _color)
             return;
-        }
-
-        _color = ColorBox.Text;
+        _color = color;
         ShowSample();
         Picked?.Invoke(_color);
     }
 
+    private void ColorBox_GotFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        ColorBox.SelectAll();
+        ShowField();
+    }
+
     private void ColorBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e) => Color = _color;
 
+    // The first click selects everything, so that typing replaces the old color.
+    private void ColorBox_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (!ColorBox.IsKeyboardFocusWithin)
+            e.Handled = ColorBox.Focus();
+    }
+
     private void Sample_Click(object sender, MouseButtonEventArgs e) => OpenButton.IsChecked = true;
+
     private static Color Parse(string color) => (Color)ColorConverter.ConvertFromString(color);
 
     private static string Mix(string color, double amount)
@@ -143,7 +188,7 @@ public partial class ColorPicker : UserControl
     private unsafe void More_Click(object sender, RoutedEventArgs e)
     {
         Palette.IsOpen = false;
-        var current = Parse(Color ?? "#FFFFFF");
+        var current = Parse(Color ?? AutoColor ?? "#FFFFFF");
         fixed (COLORREF* custom = Custom)
         {
             var dialog = new CHOOSECOLORW

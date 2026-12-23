@@ -1,4 +1,4 @@
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>A grid corner, counted in icon cells from the top left of the work area.</summary>
 internal readonly record struct GridPoint(int Column, int Row);

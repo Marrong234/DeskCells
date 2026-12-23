@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <title>Desktop Zones</title>
+  <title>DeskCells</title>
   <path fill="#3C55F5" d="M12 0H68Q80 0 80 12V32Q80 44 68 44H52Q44 44 44 52V116Q44 128 32 128H12Q0 128 0 116V12Q0 0 12 0Z"/>
   <rect fill="#FFB226" x="92" y="0" width="36" height="36" rx="10"/>
   <rect fill="#00C6A1" x="56" y="56" width="72" height="72" rx="16"/>

@@ -1,6 +1,6 @@
 using System.Windows;
 
-namespace DesktopZones.Tests;
+namespace DeskCells.Tests;
 
 public class ZoneOutlineTests
 {

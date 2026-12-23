@@ -1,6 +1,6 @@
-<img src="assets/desktop-zones.svg" width="72" alt="Desktop Zones logo">
+<img src="assets/deskcells.svg" width="72" alt="DeskCells logo">
 
-# desktop-zones
+# DeskCells
 A lightweight Windows desktop organizer with customizable zones.
 
 
@@ -13,7 +13,7 @@ Requires Windows and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dot
 ```
 dotnet build
 dotnet test
-dotnet run --project src/DesktopZones
+dotnet run --project src/DeskCells
 ```
 
 Starting the app opens its settings; starting it again brings them back. `--background` shows only the zones.

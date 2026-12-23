@@ -7,7 +7,7 @@ using Windows.Win32.Foundation;
 using Windows.Win32.UI.Accessibility;
 using Windows.Win32.UI.WindowsAndMessaging;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>Transparent, click-through window kept directly above the desktop window in the Z order.</summary>
 internal sealed class OverlayWindow : Window
@@ -23,7 +23,7 @@ internal sealed class OverlayWindow : Window
     public OverlayWindow(List<Zone> zones)
     {
         _onWinEvent = (_, _, _, _, _, _, _) => KeepAboveDesktop();
-        Title = "Desktop Zones Overlay";
+        Title = "DeskCells Overlay";
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;

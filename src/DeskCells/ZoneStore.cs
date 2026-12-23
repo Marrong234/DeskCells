@@ -2,7 +2,7 @@ using System.IO;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>Loads and saves zones as JSON. A file that cannot be understood is copied aside, never discarded.</summary>
 internal sealed class ZoneStore(string path)
@@ -18,7 +18,7 @@ internal sealed class ZoneStore(string path)
     private sealed record ZoneFile(int Version, List<Zone?>? Zones, string? Theme = null);
 
     public static string DefaultPath => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DesktopZones", "zones.json");
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DeskCells", "zones.json");
 
     /// <summary>Where the unreadable original was copied by the last <see cref="Load"/>, if any.</summary>
     public string? BackupPath { get; private set; }

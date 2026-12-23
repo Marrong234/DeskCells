@@ -8,7 +8,7 @@ using Windows.Win32.UI.HiDpi;
 using Windows.Win32.UI.Shell;
 using Windows.Win32.UI.Shell.Common;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>Reads the icon grid of the primary monitor from the shell. Never changes anything.</summary>
 internal sealed class DesktopGridReader

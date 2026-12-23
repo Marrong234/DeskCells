@@ -2,7 +2,7 @@
 # Assumes 100% scale and icon size 48. Exit 1 on failure, 2 if skipped.
 . "$PSScriptRoot\Common.ps1"
 & "$PSScriptRoot\Start-App.ps1" -Settings; if ($LASTEXITCODE) { exit 1 }
-$data = "$env:TEMP\DesktopZones-poc\zones.json"; $app = Get-Process DesktopZones
+$data = "$env:TEMP\DeskCells-poc\zones.json"; $app = Get-Process DeskCells
 Start-Check
 $icons = [Explorer]::Icons()
 function Shape { ((Zone).corners | ForEach-Object { "$($_.column),$($_.row)" }) -join ' ' }
@@ -45,7 +45,7 @@ try {
     $p1 = [Poc]::Pixel($l + 100, $t)
 
     Stop-Process -Id $app.Id -Force; Start-Sleep -Milliseconds 500; $gone = [Poc]::Pixel($l + 100, $t)
-    & "$PSScriptRoot\Start-App.ps1" -KeepData; $app = Get-Process DesktopZones; Start-Sleep 1
+    & "$PSScriptRoot\Start-App.ps1" -KeepData; $app = Get-Process DeskCells; Start-Sleep 1
     if (-not (Exposed)) { [Poc]::WinD(); Start-Sleep -Milliseconds 1200 }
     $p2 = [Poc]::Pixel($l + 100, $t)
     Check 'same border after restart' ($p1 -eq $p2 -and $p1 -ne $gone) "before=$p1 closed=$gone after=$p2"
@@ -53,7 +53,7 @@ try {
     Check 'icons did not move' (-not (Compare-Object $icons ([Explorer]::Icons()))) "icons=$($icons.Count)"
 } catch { Check 'run completed' $false "$_ $($_.InvocationInfo.ScriptLineNumber)" }
 finally {
-    Get-Process DesktopZones -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 300
+    Get-Process DeskCells -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Milliseconds 300
     if (Exposed) { [Poc]::WinD(); Start-Sleep -Milliseconds 800 }
     Stop-Check
 }

@@ -1,0 +1,234 @@
+<Window x:Class="DeskCells.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:local="clr-namespace:DeskCells"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DeskCells Settings" Width="784" Height="574" MinWidth="620" MinHeight="400" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI, Malgun Gothic" FontSize="13" UseLayoutRounding="True"
+        Background="{DynamicResource Back}" Foreground="{DynamicResource Ink}">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <local:FontPreview x:Key="FontPreview" />
+        </ResourceDictionary>
+    </Window.Resources>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="46" ResizeBorderThickness="6" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+
+    <!-- TabIndex: the settings first, then the footer, then the title bar. -->
+    <DockPanel x:Name="Root">
+        <DockPanel DockPanel.Dock="Top" Height="52" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="3">
+            <Viewbox Width="25.6" Height="25.6" Margin="21,0,0,0">
+                <Canvas Width="128" Height="128">
+                    <Path Fill="#3C55F5" Data="M12 0H68Q80 0 80 12V32Q80 44 68 44H52Q44 44 44 52V116Q44 128 32 128H12Q0 128 0 116V12Q0 0 12 0Z" />
+                    <Rectangle Canvas.Left="92" Width="36" Height="36" RadiusX="10" RadiusY="10" Fill="#FFB226" />
+                    <Rectangle Canvas.Left="56" Canvas.Top="56" Width="72" Height="72" RadiusX="16" RadiusY="16" Fill="#00C6A1" />
+                </Canvas>
+            </Viewbox>
+            <TextBlock Text="DeskCells" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+            <TextBlock Text="Settings" Foreground="{DynamicResource Muted}" Margin="12,2,0,0" VerticalAlignment="Center" />
+            <Button x:Name="CloseButton" DockPanel.Dock="Right" TabIndex="5" Style="{StaticResource CloseCaption}" Click="Close_Click"
+                    ToolTip="Close the settings. Your zones stay on the desktop." AutomationProperties.Name="Close">
+                <Path Data="M0 0L10 10M10 0L0 10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.3" />
+            </Button>
+            <Button x:Name="MaximizeButton" DockPanel.Dock="Right" TabIndex="4" Style="{StaticResource Caption}" Click="Maximize_Click" ToolTip="Maximize" AutomationProperties.Name="Maximize">
+                <Path x:Name="MaximizeIcon" Data="M0 0H10V10H0Z" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" />
+            </Button>
+            <Button x:Name="MinimizeButton" DockPanel.Dock="Right" TabIndex="3" Style="{StaticResource Caption}" Click="Minimize_Click" ToolTip="Minimize" AutomationProperties.Name="Minimize">
+                <Path Data="M0 0H11" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" />
+            </Button>
+            <Button x:Name="RedoButton" DockPanel.Dock="Right" TabIndex="2" Margin="0,0,14,0" Width="36" Style="{StaticResource Caption}" Click="Redo_Click"
+                    ToolTip="Redo (Ctrl+Y)" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Redo">
+                <Path Data="M9 0L13 4L9 8M13 4H5A4.5 4.5 0 0 0 5 13H9" Stroke="{DynamicResource Ink}" StrokeThickness="1.4" />
+            </Button>
+            <Button x:Name="UndoButton" DockPanel.Dock="Right" TabIndex="1" Width="36" Style="{StaticResource Caption}" Click="Undo_Click"
+                    ToolTip="Undo (Ctrl+Z)" ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="Undo">
+                <Path Data="M4 0L0 4L4 8M0 4H8A4.5 4.5 0 0 1 8 13H4" Stroke="{DynamicResource Ink}" StrokeThickness="1.4" />
+            </Button>
+            <Border />
+        </DockPanel>
+
+        <Grid DockPanel.Dock="Bottom" Height="56" Margin="20,0" MaxWidth="1060" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="2">
+            <Border Height="1" VerticalAlignment="Top" Background="{DynamicResource Line}" />
+            <DockPanel LastChildFill="False">
+                <CheckBox x:Name="AutostartBox" TabIndex="1" Content="Start with Windows" FontSize="12" VerticalAlignment="Center"
+                          Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
+                <Button x:Name="ExitButton" DockPanel.Dock="Right" TabIndex="3" Style="{StaticResource Link}" Foreground="{DynamicResource Muted}"
+                        Content="Quit and hide zones" VerticalAlignment="Center" Click="Exit_Click"
+                        ToolTip="Ends DeskCells. Your zones are saved and come back the next time you start it." />
+                <ComboBox x:Name="ThemeBox" DockPanel.Dock="Right" TabIndex="2" Width="120" Height="28" FontSize="12" Margin="8,0,16,0" VerticalAlignment="Center"
+                          DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="ThemeBox_SelectionChanged" AutomationProperties.Name="Theme"
+                          ToolTip="Auto uses Dock when Windows is in light mode and Orbit when it is in dark mode." />
+                <TextBlock DockPanel.Dock="Right" Text="Theme" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Grid>
+
+        <Border x:Name="SaveProblem" DockPanel.Dock="Bottom" Margin="20,0,20,10" MaxWidth="1060" Padding="17,8" CornerRadius="10" Visibility="Collapsed"
+                Background="{DynamicResource Card}" BorderBrush="#D13438" BorderThickness="1" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="1">
+            <DockPanel>
+                <Button x:Name="SaveAgainButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Content="Try again now" Margin="16,0,0,0" VerticalAlignment="Center" Click="SaveAgain_Click" />
+                <TextBlock x:Name="SaveProblemText" FontSize="12" TextWrapping="Wrap" VerticalAlignment="Center" AutomationProperties.LiveSetting="Assertive" />
+            </DockPanel>
+        </Border>
+
+        <!-- The zone list takes up extra height; the window scrolls when even its minimum does not fit. -->
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False" SizeChanged="Scroller_SizeChanged"
+                      KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
+            <Grid x:Name="Parts" VerticalAlignment="Top" MaxWidth="1100">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="20" />
+                    <ColumnDefinition Width="246*" MinWidth="196" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="484*" />
+                    <ColumnDefinition Width="20" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Grid.Column="1" Margin="0,8,0,10" KeyboardNavigation.TabNavigation="Local" KeyboardNavigation.TabIndex="0">
+                    <Grid.RowDefinitions>
+                        <RowDefinition />
+                        <RowDefinition Height="14" />
+                        <RowDefinition Height="42" />
+                    </Grid.RowDefinitions>
+                    <Border Style="{StaticResource CardBox}">
+                        <DockPanel Margin="11,0">
+                            <DockPanel DockPanel.Dock="Top" Margin="6,12,6,8">
+                                <TextBlock Style="{StaticResource Heading}" Text="My zones" />
+                                <TextBlock x:Name="ZoneCount" Style="{StaticResource Value}" VerticalAlignment="Center" Foreground="{DynamicResource Muted}" />
+                            </DockPanel>
+                            <DockPanel DockPanel.Dock="Bottom" Height="34" Margin="0,4,0,11">
+                                <Button x:Name="DeleteButton" DockPanel.Dock="Right" TabIndex="4" Width="34" Margin="6,0,0,0" Click="Delete_Click"
+                                        ToolTip="Delete (Del)" AutomationProperties.Name="Delete">
+                                    <Path Data="M0 3H12M4 3V0.5H8V3M1.5 3L2.3 13.5H9.7L10.5 3M4.7 6V10.7M7.3 6V10.7" Stroke="{DynamicResource Ink}" StrokeThickness="1.2" />
+                                </Button>
+                                <Button x:Name="DuplicateButton" DockPanel.Dock="Right" TabIndex="3" Width="34" Margin="6,0,0,0" Click="Duplicate_Click"
+                                        ToolTip="Duplicate (Ctrl+D)" AutomationProperties.Name="Duplicate">
+                                    <Path Data="M4 4H13V13H4ZM9 4V0H0V9H4" Stroke="{DynamicResource Ink}" StrokeThickness="1.2" />
+                                </Button>
+                                <Button x:Name="AddButton" TabIndex="2" Click="Add_Click" ToolTip="New zone (Ctrl+N)" AutomationProperties.Name="New zone">
+                                    <StackPanel Orientation="Horizontal">
+                                        <Path Data="M5 0V10M0 5H10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.6" VerticalAlignment="Center" Margin="0,1,7,0" />
+                                        <TextBlock Text="New zone" />
+                                    </StackPanel>
+                                </Button>
+                            </DockPanel>
+                            <Grid>
+                                <ListBox x:Name="ZoneList" TabIndex="1" SelectionChanged="ZoneList_SelectionChanged" KeyDown="ZoneList_KeyDown" AutomationProperties.Name="My zones" />
+                                <TextBlock x:Name="NoZones" Margin="6,2" TextWrapping="Wrap" LineHeight="19" Foreground="{DynamicResource Muted}"
+                                           Text="No zones yet. Make one, then shape it around the icons on your desktop." />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+                    <Button x:Name="EditButton" Grid.Row="2" Style="{StaticResource Primary}" Content="Edit shape and label" Click="Edit_Click" />
+                </Grid>
+
+                <StackPanel Grid.Column="3" Margin="0,8,0,10">
+                    <Border x:Name="ShapeCard" Style="{StaticResource CardBox}">
+                        <Grid Margin="17,0,17,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="128" />
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="46" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="40" />
+                                <RowDefinition Height="41" />
+                                <RowDefinition Height="38" />
+                                <RowDefinition Height="31" />
+                                <RowDefinition Height="31" />
+                                <RowDefinition Height="31" />
+                                <RowDefinition Height="38" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Heading}" Text="Zone" Grid.ColumnSpan="2" Margin="0,12,0,0" />
+                            <TextBlock Grid.Row="1" Text="Name" Margin="0,8,0,0" />
+                            <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Height="33" VerticalAlignment="Top" MaxLength="60" IsUndoEnabled="False"
+                                     TextChanged="NameBox_TextChanged" ToolTip="Rename (F2)" AutomationProperties.Name="Name" />
+                            <TextBlock Grid.Row="2" Text="Border color" Margin="0,8,0,0" />
+                            <local:ColorPicker x:Name="ZoneColor" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Height="33" VerticalAlignment="Top" AutomationProperties.Name="Border color" />
+
+                            <TextBlock Grid.Row="3" Text="Border thickness" VerticalAlignment="Center" />
+                            <Slider x:Name="ThicknessSlider" Grid.Row="3" Grid.Column="1" Minimum="1" Maximum="12" LargeChange="1" VerticalAlignment="Center"
+                                    ValueChanged="Slider_ValueChanged" AutomationProperties.Name="Border thickness" />
+                            <TextBlock x:Name="ThicknessText" Grid.Row="3" Grid.Column="2" Style="{StaticResource Value}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="4" Text="Border transparency" VerticalAlignment="Center" />
+                            <Slider x:Name="BorderTransparencySlider" Grid.Row="4" Grid.Column="1" Maximum="90" LargeChange="10" VerticalAlignment="Center"
+                                    ValueChanged="Slider_ValueChanged" AutomationProperties.Name="Border transparency" />
+                            <TextBlock x:Name="BorderTransparencyText" Grid.Row="4" Grid.Column="2" Style="{StaticResource Value}" VerticalAlignment="Center" />
+                            <TextBlock Grid.Row="5" Text="Fill transparency" VerticalAlignment="Center" />
+                            <Slider x:Name="FillTransparencySlider" Grid.Row="5" Grid.Column="1" Maximum="100" LargeChange="10" VerticalAlignment="Center"
+                                    ValueChanged="Slider_ValueChanged" AutomationProperties.Name="Fill transparency" />
+                            <TextBlock x:Name="FillTransparencyText" Grid.Row="5" Grid.Column="2" Style="{StaticResource Value}" VerticalAlignment="Center" />
+
+                            <TextBlock Grid.Row="6" Text="Corners" VerticalAlignment="Bottom" Margin="0,0,0,8" />
+                            <Border Grid.Row="6" Grid.Column="1" Grid.ColumnSpan="2" Height="33" VerticalAlignment="Bottom" CornerRadius="9" Padding="2"
+                                    Background="{DynamicResource Back}" BorderBrush="{DynamicResource Edge}" BorderThickness="1">
+                                <UniformGrid Rows="1">
+                                    <RadioButton x:Name="SquareBox" Content="Square" GroupName="Corners" />
+                                    <RadioButton x:Name="RoundBox" Content="Round" GroupName="Corners" Checked="Corners_Changed" Unchecked="Corners_Changed" />
+                                </UniformGrid>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <Border x:Name="LabelCard" KeyboardNavigation.TabNavigation="Local" Style="{StaticResource CardBox}" Margin="0,14,0,0">
+                        <Grid Margin="17,0,17,14">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="14" />
+                                <ColumnDefinition />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="40" />
+                                <RowDefinition Height="19" />
+                                <RowDefinition Height="41" />
+                                <RowDefinition Height="19" />
+                                <RowDefinition Height="33" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource Heading}" Text="Label" Margin="0,12,0,0" />
+                            <Button x:Name="ResetLabelButton" Grid.ColumnSpan="3" TabIndex="5" Style="{StaticResource Link}" Content="Reset size and position"
+                                    HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,11,0,0" Click="ResetLabel_Click" />
+                            <TextBlock Grid.Row="1" Text="Font" />
+                            <ComboBox x:Name="FontBox" Grid.Row="2" Height="33" VerticalAlignment="Top"
+                                      SelectionChanged="FontBox_SelectionChanged" AutomationProperties.Name="Font">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding}" FontFamily="{Binding Converter={StaticResource FontPreview}}" FontSize="14" Height="20"
+                                                   LineHeight="19" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis" />
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <TextBlock Grid.Row="1" Grid.Column="2" Text="Text size" />
+                            <ComboBox x:Name="FontSizeBox" Grid.Row="2" Grid.Column="2" Height="33" VerticalAlignment="Top" ItemStringFormat="{}{0} px"
+                                      SelectionChanged="FontSizeBox_SelectionChanged" AutomationProperties.Name="Text size" />
+                            <TextBlock Grid.Row="3" Text="Text color" />
+                            <local:ColorPicker x:Name="FontColor" Grid.Row="4" AllowAuto="True" AutomationProperties.Name="Text color"
+                                               ToolTip="Automatic is black or white, whichever is easier to read on the background." />
+                            <TextBlock Grid.Row="3" Grid.Column="2" Text="Background" />
+                            <local:ColorPicker x:Name="LabelColor" Grid.Row="4" Grid.Column="2" AllowAuto="True" AutoText="Same as border" AutomationProperties.Name="Background" />
+                        </Grid>
+                    </Border>
+                </StackPanel>
+
+                <Button x:Name="ShapeKeys" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="3" Height="80" Margin="0,0,0,10" Visibility="Collapsed"
+                        Style="{StaticResource Hint}" Click="ShapeKeys_Click" KeyDown="ShapeKeys_KeyDown"
+                        AutomationProperties.Name="Shape" AutomationProperties.HelpText="Arrow keys move the zone. Space picks the next corner, and then the arrow keys move that corner. Insert adds a corner, Delete removes it.">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock FontSize="12" FontWeight="Normal" TextTrimming="CharacterEllipsis"
+                                   Text="Large dot: drag to move, right-click to remove&#10;Small dot: drag to add a corner&#10;Inside the zone: drag to move all of it&#10;Label: drag, double-click to rename" />
+                        <TextBlock Grid.Column="1" FontSize="12" FontWeight="Normal" TextTrimming="CharacterEllipsis"
+                                   Text="Square on the label: drag to resize&#10;Arrow keys: move the zone or picked corner&#10;Space: pick a corner. Ins, Del: add, remove&#10;Ctrl+Z: undo. Esc: finish" />
+                    </Grid>
+                </Button>
+            </Grid>
+        </ScrollViewer>
+    </DockPanel>
+</Window>

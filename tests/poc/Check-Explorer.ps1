@@ -1,7 +1,7 @@
-# PoC 3: Explorer restart and forced exit of DesktopZones. Exit 1 on failure, 2 if skipped.
+# PoC 3: Explorer restart and forced exit of DeskCells. Exit 1 on failure, 2 if skipped.
 . "$PSScriptRoot\Common.ps1"
 if (@((New-Object -ComObject Shell.Application).Windows()).Count -gt 0) { 'SKIPPED: a folder window is open'; exit 2 }
-$app = Get-Process DesktopZones -ErrorAction Stop
+$app = Get-Process DeskCells -ErrorAction Stop
 $ex = [Poc]::GetWindowLong([Poc]::Overlay(), -20)
 Check 'no taskbar button (TOOLWINDOW, not APPWINDOW)' (($ex -band 0x40080) -eq 0x80) ('ex={0:X}' -f $ex)
 Start-Check
@@ -23,7 +23,7 @@ try {
     Start-Sleep 4
     $diff = @(Compare-Object $icons ([Explorer]::Icons())).Count
     Check 'icon positions unchanged' ($diff -eq 0) "icons=$($icons.Count) differences=$diff"
-    Check 'same DesktopZones process' (-not $app.HasExited) ''
+    Check 'same DeskCells process' (-not $app.HasExited) ''
     Toggle $true; Start-Sleep -Milliseconds 800
     Check 'border visible after restart' ([Poc]::Pixel(600, 200) -eq $border -and (AboveDesktop)) ([Poc]::Pixel(600, 200))
     $size = [Explorer]::IconSize()

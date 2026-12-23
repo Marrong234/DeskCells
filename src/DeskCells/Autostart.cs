@@ -1,11 +1,11 @@
 using Microsoft.Win32;
 
-namespace DesktopZones;
+namespace DeskCells;
 
 /// <summary>Starts the app, borders only, when the current user signs in.</summary>
 internal static class Autostart
 {
-    private const string Name = "DesktopZones";
+    private const string Name = "DeskCells";
     private const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
 
     // Task Manager and Windows Settings keep their own on/off switch here. Undocumented: an odd first byte means off.
