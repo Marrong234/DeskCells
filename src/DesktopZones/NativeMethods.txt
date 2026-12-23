@@ -17,3 +17,13 @@ EVENT_SYSTEM_FOREGROUND
 EVENT_OBJECT_REORDER
 WINEVENT_OUTOFCONTEXT
 WINEVENT_SKIPOWNPROCESS
+MonitorFromPoint
+GetMonitorInfo
+GetDpiForMonitor
+IShellWindows
+ShellWindows
+IServiceProvider
+IShellBrowser
+IFolderView2
+_SVGIO
+WM_DPICHANGED

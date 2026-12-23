@@ -1,6 +1,7 @@
 Add-Type -Path "$PSScriptRoot\Native.cs", "$PSScriptRoot\Input.cs", "$PSScriptRoot\Explorer.cs" -ReferencedAssemblies System.Drawing, System.Core, Microsoft.CSharp
 Add-Type -AssemblyName System.Windows.Forms
 [void][Poc]::SetProcessDpiAwarenessContext([IntPtr](-4))
+[void][Poc]::SetThreadDpiAwarenessContext([IntPtr](-4))
 $border = 'FF00C8FF'; $script:failed = 0
 function Check($name, $ok, $info) { if (-not $ok) { $script:failed++ }; "{0} {1} {2}" -f $(if ($ok) { 'PASS' } else { 'FAIL' }), $name, $info }
 # Focus can stay on the desktop after a restore, so test whether the desktop is exposed instead.

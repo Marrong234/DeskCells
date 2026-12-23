@@ -16,6 +16,8 @@ internal sealed class OverlayWindow : Window
 
     private readonly WINEVENTPROC _onWinEvent; // Keeps the callback alive while the hooks exist.
     private readonly List<UnhookWinEventSafeHandle> _hooks = [];
+    private readonly ZoneVisual _zone = new();
+    private readonly CancellationTokenSource _closed = new();
     private HWND _hwnd;
 
     public OverlayWindow()
@@ -28,7 +30,7 @@ internal sealed class OverlayWindow : Window
         Background = Brushes.Transparent;
         ShowActivated = false;
         Focusable = false;
-        Content = new ZoneVisual();
+        Content = _zone;
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -53,10 +55,32 @@ internal sealed class OverlayWindow : Window
             _hooks.Add(PInvoke.SetWinEventHook(id, id, null, _onWinEvent, 0, 0,
                 PInvoke.WINEVENT_OUTOFCONTEXT | PInvoke.WINEVENT_SKIPOWNPROCESS));
         }
+
+        FollowGrid();
+    }
+
+    /// <summary>Polls because the shell has no notification for icon spacing. Off the UI thread in case Explorer hangs.</summary>
+    private async void FollowGrid() // async void: an unexpected error must crash visibly, not end the loop silently.
+    {
+        using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
+        try
+        {
+            do
+            {
+                // Keep the last known grid while the shell is unavailable.
+                if (await Task.Run(DesktopGridReader.TryRead) is { } grid)
+                    _zone.Grid = grid;
+            }
+            while (await timer.WaitForNextTickAsync(_closed.Token));
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     protected override void OnClosed(EventArgs e)
     {
+        _closed.Cancel();
         _hooks.ForEach(h => h.Dispose());
         base.OnClosed(e);
     }
@@ -108,6 +132,10 @@ internal sealed class OverlayWindow : Window
                     pos.hwndInsertAfter = DesktopInsertAfter();
                 Marshal.StructureToPtr(pos, lParam, false);
             }
+        }
+        else if (msg == PInvoke.WM_DPICHANGED)
+        {
+            Dispatcher.BeginInvoke(CoverPrimaryMonitor); // After WPF has applied its own resize.
         }
         else if (msg == PInvoke.WM_DISPLAYCHANGE || (uint)msg == TaskbarCreated)
         {

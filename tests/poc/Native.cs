@@ -92,4 +92,15 @@ public static class Poc
         while (IdleMs() < idleMs) { if (w.ElapsedMilliseconds > timeoutMs) return false; System.Threading.Thread.Sleep(200); }
         return true;
     }
+
+    [DllImport("user32.dll")] public static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
+    [DllImport("user32.dll")] public static extern uint GetDpiForWindow(IntPtr h);
+    [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SetScale(uint a, int steps, IntPtr p, uint f);
+    // Undocumented (0x9F), test scripts only. Steps from the recommended scale; on this PC 0/1/2 = 100/125/150%.
+    public static bool SetScaleSteps(int steps) { return SetScale(0x9F, steps, IntPtr.Zero, 1); }
+
+    [DllImport("user32.dll")] static extern IntPtr MonitorFromPoint(POINT p, uint f);
+    [DllImport("shcore.dll")] static extern int GetDpiForMonitor(IntPtr m, int t, out uint x, out uint y);
+    // The desktop window keeps reporting 96 after a scale change, so ask the monitor.
+    public static uint MonitorDpi() { uint x, y; GetDpiForMonitor(MonitorFromPoint(new POINT(), 1), 0, out x, out y); return x; }
 }

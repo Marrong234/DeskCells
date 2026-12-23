@@ -26,6 +26,12 @@ try {
     Check 'same DesktopZones process' (-not $app.HasExited) ''
     Toggle $true; Start-Sleep -Milliseconds 800
     Check 'border visible after restart' ([Poc]::Pixel(600, 200) -eq $border -and (AboveDesktop)) ([Poc]::Pixel(600, 200))
+    $size = [Explorer]::IconSize()
+    try {
+        [void][Explorer]::SetIconSize($(if ($size -eq 32) { 48 } else { 32 })); Start-Sleep 2; $g = [Explorer]::Spacing()
+        Check 'zone follows the grid after restart (100% scale)' ([Poc]::Pixel([int](8.5 * $g.X), 2 * $g.Y) -eq $border) "cell $($g.X)x$($g.Y)"
+    } finally { [void][Explorer]::SetIconSize($size); Start-Sleep 2 }
+    Check 'icon positions unchanged after resize' (-not (Compare-Object $icons ([Explorer]::Icons()))) ''
     Toggle $false; Start-Sleep -Milliseconds 500; Toggle $true; Start-Sleep -Milliseconds 500
     Stop-Process -Id $app.Id -Force; Start-Sleep -Milliseconds 700
     Check 'desktop clean after forced exit' ([Poc]::Pixel(600, 200) -ne $border -and (Exposed)) ([Poc]::Pixel(600, 200))

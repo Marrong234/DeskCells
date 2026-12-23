@@ -22,8 +22,9 @@ try {
     [Mouse]::Down(836, 450); [Mouse]::DragTo(836, 450, 100, 20); $sel = [Mouse]::Selected(); [Mouse]::Up()
     "RESULT marquee from border: selected=$sel"
     [Mouse]::Click(640, 300, $false); "RESULT click inside: selected=$([Mouse]::Selected())"
-    $before = [Poc]::ZOrder().Count; [Mouse]::Click(836, 300, $true); Start-Sleep -Milliseconds 700
-    "RESULT context menu on border: opened=$([Poc]::ZOrder().Count -gt $before)"; [Mouse]::Escape(); [Mouse]::Escape()
+    $before = [Poc]::ZOrder(); [Mouse]::Click(836, 300, $true); $w = [Diagnostics.Stopwatch]::StartNew()
+    do { Start-Sleep -Milliseconds 50; $new = @([Poc]::ZOrder() | Where-Object { $_ -notin $before -and $_ -notmatch "OVERLAY|Progman|Shell_TrayWnd|minimized" }) } while (-not $new -and $w.ElapsedMilliseconds -lt 3000)
+    "RESULT context menu on border: opened=$($new.Count -gt 0)"; "  menu after $($w.ElapsedMilliseconds) ms: $($new -join "; ")"; [Mouse]::Escape(); [Mouse]::Escape()
 
     if (-not $InputOnly) {
         Toggle $false; Start-Sleep -Milliseconds 600
