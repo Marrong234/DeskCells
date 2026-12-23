@@ -12,6 +12,7 @@
 | 3. 창 계층 | 통과 | 잠금, 절전, 전체 화면 앱, 가상 데스크톱, 배경화면 변경 |
 | 4. 격자와 Snapping | 통과 | 보조 모니터, 자동 정렬 켬, 그리드 맞춤 끔 |
 | 5. 다각형 편집 | 통과 | 125/150% 배율에서의 편집, 보조 모니터 |
+| 6. 바로가기로 설정 열기 | 통과 | 손으로 더블클릭, 관리자 권한 실행과 섞인 경우 |
 
 방식 A(독립 창)를 유지한다. 방식 B(`SetParent`)는 필요하지 않았다.
 
@@ -75,6 +76,20 @@
 ### 확인하지 못한 것
 125%와 150% 배율에서의 편집 조작, 보조 모니터, 두께 5px 이상에서 아이콘과 겹치는 정도, 이름표가 위 칸 아이콘의 긴 이름을 가리는 정도.
 
+## PoC 6
+결과: 통과. Explorer가 실제 바로가기(.lnk)를 실행하게 해서 확인했다(`Check-Launch.ps1`).
+
+- 이미 실행 중일 때 20회 실행: 프로세스와 설정창은 항상 하나. 설정창이 앞으로 오기까지 268~752ms(기준 1초). 설정창이 닫힘, 최소화, 포커스 없음, `Win+D`로 숨겨짐인 상태에서 각 5회.
+- 처음 켤 때는 설정창까지 1018~1088ms(3회, 디버그 빌드). 기준은 실행 중인 앱에 대한 것이지만 1초를 조금 넘는다.
+- 동시에 5번 실행해도 프로세스와 설정창은 하나다.
+- 설정창을 닫아도 테두리는 남는다. 편집 중에 닫으면 입력 통과가 돌아온다. **프로그램 종료** 버튼으로 끝낸다.
+- 방법: 이름 있는 이벤트 하나로 중복 실행을 막고 신호도 보낸다. 두 번째 프로세스가 `AllowSetForegroundWindow`로 앞으로 나올 권한을 넘긴다.
+- 기본 실행은 설정창을 연다. `--background`는 테두리만 띄운다.
+- 최종 빌드의 유휴 60초: 앱 CPU 0.755%, Explorer 0.104%, Private 64MB.
+
+### 확인하지 못한 것
+손으로 직접 더블클릭하는 동작, 한쪽만 관리자 권한으로 실행한 경우, 릴리스 빌드의 시작 시간.
+
 ## 프로그램과 무관한 Windows 동작
 `Win+D` 상태에서 새 창을 열었다 닫으면 다시 `Win+D`를 눌러도 이전 창이 복원되지 않는다. 프로그램을 끈 상태에서도 같았다.
 
@@ -87,5 +102,6 @@ powershell -ExecutionPolicy Bypass -File tests/poc/Check-Idle.ps1
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Desktop.ps1            # -InputOnly: 앱 없이 기준값 측정
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Explorer.ps1
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Edit.ps1               # 앱을 직접 켜고 끔
+powershell -ExecutionPolicy Bypass -File tests/poc/Check-Launch.ps1             # 앱을 직접 켜고 끔
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Grid.ps1               # 배율까지: -Command "& tests/poc/Check-Grid.ps1 -Steps 0,1,2"
 ```

@@ -66,6 +66,13 @@ public static class Explorer
         Array.Sort(o); return o;
     }
 
+    // Explorer itself starts the file, like a double click on the desktop.
+    public static void Open(string path)
+    {
+        dynamic sw = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39")));
+        object loc = 0, root = null; int hwnd = 0; dynamic d = sw.FindWindowSW(ref loc, ref root, 8, ref hwnd, 1);
+        d.Document.Application.ShellExecute(path);
+    }
     static IFolderView2 View()
     {
         dynamic sw = Activator.CreateInstance(Type.GetTypeFromCLSID(new Guid("9BA05972-F6A8-11CF-A442-00A0C90A8F39")));

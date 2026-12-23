@@ -29,6 +29,8 @@ public static class Poc
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out int v, int n);
     [DllImport("shell32.dll")] public static extern int SHQueryUserNotificationState(out int s);
 
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
+    public static int Pid(IntPtr h) { int p; GetWindowThreadProcessId(h, out p); return p; }
     public static IntPtr Overlay() { return FindWindow(null, "Desktop Zones Overlay"); }
     public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
     public static int IdleMs()

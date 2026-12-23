@@ -9,6 +9,6 @@ if (-not $KeepData) {
     [IO.File]::WriteAllText($data, $json)
 }
 $exe = "$PSScriptRoot\..\..\src\DesktopZones\bin\Debug\net10.0-windows10.0.22000.0\DesktopZones.exe"
-$arguments = "--data `"$data`""; if ($Settings) { $arguments += ' --settings' }
+$arguments = "--data `"$data`""; if (-not $Settings) { $arguments += ' --background' }
 $p = Start-Process $exe $arguments -PassThru; Start-Sleep 3
 if ($p.HasExited) { "DesktopZones exited with $($p.ExitCode)"; exit 1 }

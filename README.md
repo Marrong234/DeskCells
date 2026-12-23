@@ -2,7 +2,7 @@
 A lightweight Windows desktop organizer with customizable zones.
 
 
-> Status: proof of concept. Zones can be drawn, styled and saved; opening settings from a shortcut comes next. See the [plan](docs/poc-plan.md) and [results](docs/poc-results.md) (Korean).
+> Status: all six proofs of concept pass their automated checks; there is no release yet. See the [plan](docs/poc-plan.md) and [results](docs/poc-results.md) (Korean).
 
 ## Development
 
@@ -13,6 +13,8 @@ dotnet build
 dotnet test
 dotnet run --project src/DesktopZones
 ```
+
+Starting the app opens its settings; starting it again brings them back. `--background` shows only the zones.
 
 ## License
 
