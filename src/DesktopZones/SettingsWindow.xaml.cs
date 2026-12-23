@@ -23,14 +23,10 @@ public partial class SettingsWindow : Window
         AutostartBox.IsChecked = Autostart.Enabled;
         _loading = false;
 
-        foreach (var color in Presets)
-        {
-            var swatch = new Button { Width = 24, Margin = new Thickness(0, 0, 4, 0), ToolTip = color, Background = (Brush)new BrushConverter().ConvertFromString(color)! };
-            System.Windows.Automation.AutomationProperties.SetName(swatch, color);
-            swatch.Click += (_, _) => ColorBox.Text = color;
-            Swatches.Children.Add(swatch);
-        }
-
+        ZoneColor.Picked += color => ColorBox.Text = color;
+        FontColor.Picked += color => Edit(zone => zone.FontColor = color);
+        FontBox.ItemsSource = Fonts.SystemFontFamilies.Select(f => new FontChoice(f.Source, LocalName(f)))
+            .OrderBy(f => f.Name, StringComparer.CurrentCulture).ToList();
         // Icons fill up from the left, so stay out of the way on the right.
         Left = SystemParameters.WorkArea.Right - Width - 24;
         Top = SystemParameters.WorkArea.Top + 24;
@@ -39,8 +35,12 @@ public partial class SettingsWindow : Window
         ZoneList.SelectedItem = overlay.Zones.Selected ?? _zones.FirstOrDefault();
         ShowSelected();
         overlay.Zones.SelectionChanged += OnOverlaySelection;
-        overlay.Zones.ShapeChanged += _save;
+        overlay.Zones.LayoutChanged += _save;
+        overlay.Zones.NameEditRequested += EditName;
+        MaxHeight = SystemParameters.WorkArea.Height - 48;
     }
+
+    private sealed record FontChoice(string Source, string Name);
 
     private Zone? Current => ZoneList.SelectedItem as Zone;
 
@@ -48,7 +48,8 @@ public partial class SettingsWindow : Window
     {
         SetEditing(false);
         _overlay.Zones.SelectionChanged -= OnOverlaySelection;
-        _overlay.Zones.ShapeChanged -= _save;
+        _overlay.Zones.LayoutChanged -= _save;
+        _overlay.Zones.NameEditRequested -= EditName;
         base.OnClosed(e);
     }
 
@@ -69,6 +70,13 @@ public partial class SettingsWindow : Window
         ThicknessSlider.Value = Current?.Thickness ?? 1;
         ThicknessLabel.Content = $"테두리 두께: {ThicknessSlider.Value}px";
         ColorBox.ClearValue(BorderBrushProperty);
+        ZoneColor.Color = Current?.Color;
+        RoundBox.IsChecked = Current?.Rounded == true;
+        SquareBox.IsChecked = !RoundBox.IsChecked;
+        FontBox.SelectedValue = Current?.FontFamily;
+        FontSizeSlider.Value = Current?.FontSize ?? 11;
+        FontSizeLabel.Content = $"글자 크기: {FontSizeSlider.Value}";
+        FontColor.Color = Current?.FontColor;
         _loading = false;
     }
 
@@ -99,6 +107,7 @@ public partial class SettingsWindow : Window
 
         ColorBox.ClearValue(BorderBrushProperty);
         zone.Color = ColorBox.Text;
+        ZoneColor.Color = zone.Color;
         Changed();
     }
 
@@ -109,6 +118,40 @@ public partial class SettingsWindow : Window
         zone.Thickness = (int)ThicknessSlider.Value;
         ThicknessLabel.Content = $"테두리 두께: {zone.Thickness}px";
         Changed();
+    }
+
+    private void Edit(Action<Zone> change)
+    {
+        if (_loading || Current is not { } zone)
+            return;
+        change(zone);
+        Changed();
+    }
+
+    private void Corners_Changed(object sender, RoutedEventArgs e) => Edit(zone => zone.Rounded = RoundBox.IsChecked == true);
+
+    private void FontBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
+    {
+        if (FontBox.SelectedValue is string font)
+            zone.FontFamily = font;
+    });
+
+    private void FontSizeSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e) => Edit(zone =>
+    {
+        zone.FontSize = FontSizeSlider.Value;
+        FontSizeLabel.Content = $"글자 크기: {zone.FontSize}";
+    });
+
+    private void ResetLabel_Click(object sender, RoutedEventArgs e) => Edit(zone => (zone.LabelAt, zone.LabelWidth, zone.LabelHeight) = (null, null, null));
+
+    private static string LocalName(FontFamily font) =>
+        font.FamilyNames.TryGetValue(System.Windows.Markup.XmlLanguage.GetLanguage(System.Globalization.CultureInfo.CurrentUICulture.Name), out var name) ? name : font.Source;
+
+    private void EditName()
+    {
+        Activate();
+        NameBox.Focus();
+        NameBox.SelectAll();
     }
 
     private void Add_Click(object sender, RoutedEventArgs e)
@@ -170,7 +213,7 @@ public partial class SettingsWindow : Window
             return;
         _editing = editing;
         _overlay.SetEditing(editing);
-        EditButton.Content = editing ? "편집 완료" : "모양 편집";
+        EditButton.Content = editing ? "편집 완료" : "모양과 이름표 편집";
         EditHint.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         Topmost = editing;
         if (!editing)

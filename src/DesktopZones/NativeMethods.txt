@@ -28,3 +28,4 @@ IFolderView2
 _SVGIO
 WM_DPICHANGED
 AllowSetForegroundWindow
+ChooseColor

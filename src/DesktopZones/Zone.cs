@@ -2,20 +2,43 @@ using System.Text.RegularExpressions;
 
 namespace DesktopZones;
 
+/// <summary>A place on the icon grid that need not be a grid corner.</summary>
+internal readonly record struct LabelPoint(double Column, double Row);
+
 /// <summary>A closed shape on the icon grid. Thickness is in physical pixels.</summary>
 internal sealed partial class Zone
 {
     public const int MaxThickness = 12;
+    public const int MinFontSize = 8;
+    public const int MaxFontSize = 48;
+    public const int MaxLabelSize = 2000;
     private const int MaxCoordinate = 1000;
 
     public string Name { get; set; } = "";
     public string Color { get; set; } = "#00C8FF";
     public int Thickness { get; set; } = 4;
+    public bool Rounded { get; set; }
     public IReadOnlyList<GridPoint> Corners { get; set; } = [];
+
+    // The name label. Sizes are in 96-DPI units. A null color contrasts with the zone, a null size fits the text.
+    public string FontFamily { get; set; } = "Segoe UI";
+    public double FontSize { get; set; } = 11;
+    public string? FontColor { get; set; }
+    public double? LabelWidth { get; set; }
+    public double? LabelHeight { get; set; }
+
+    /// <summary>The label sticks to the outline at the point nearest to this one; null means the top left corner.</summary>
+    public LabelPoint? LabelAt { get; set; }
 
     public bool IsValid() =>
         Name is not null && Color is not null && IsValidColor(Color) &&
-        Thickness is >= 1 and <= MaxThickness && Corners is not null && IsValidShape(Corners);
+        Thickness is >= 1 and <= MaxThickness && Corners is not null && IsValidShape(Corners) &&
+        IsValidFont(FontFamily) && FontSize is >= MinFontSize and <= MaxFontSize && (FontColor is null || IsValidColor(FontColor)) &&
+        LabelWidth is null or (>= 1 and <= MaxLabelSize) && LabelHeight is null or (>= 1 and <= MaxLabelSize) &&
+        LabelAt is null or { Column: >= -MaxCoordinate and <= MaxCoordinate, Row: >= -MaxCoordinate and <= MaxCoordinate };
+
+    /// <summary>A plain family name. Anything path-like could make WPF load a font from a file or the network.</summary>
+    private static bool IsValidFont(string? name) => !string.IsNullOrWhiteSpace(name) && name.Length <= 100 && name.IndexOfAny(['/', '\\', ':', '#']) < 0;
 
     public static bool IsValidColor(string color) => ColorPattern().IsMatch(color);
 

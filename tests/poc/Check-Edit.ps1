@@ -1,22 +1,11 @@
 ﻿# PoC 5: edits a zone with real mouse input and checks the saved file. Starts and stops the app itself.
 # Assumes 100% scale and icon size 48. Exit 1 on failure, 2 if skipped.
 . "$PSScriptRoot\Common.ps1"
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [Windows.Automation.AutomationElement]
 & "$PSScriptRoot\Start-App.ps1" -Settings; if ($LASTEXITCODE) { exit 1 }
 $data = "$env:TEMP\DesktopZones-poc\zones.json"; $app = Get-Process DesktopZones
 Start-Check
 $icons = [Explorer]::Icons()
-function Find($id) {
-    $byPid = New-Object Windows.Automation.PropertyCondition $A::ProcessIdProperty, $app.Id
-    $byId = New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, $id
-    foreach ($w in $A::RootElement.FindAll('Children', $byPid)) { $e = $w.FindFirst('Descendants', $byId); if ($e) { return $e } }
-    throw "control $id not found"
-}
-function Press($id) { (Find $id).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 300 }
-function Zone { (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones[0] }
 function Shape { ((Zone).corners | ForEach-Object { "$($_.column),$($_.row)" }) -join ' ' }
-function Drag($x0, $y0, $x, $y) { [Mouse]::Down($x0, $y0); [Mouse]::DragTo($x0, $y0, $x, $y); [Mouse]::Up() }
 function Want($name, $shape) { $s = Shape; Check $name ($s -eq $shape) "[$s]" }
 try {
     Press 'EditButton'; Start-Sleep -Milliseconds 1200

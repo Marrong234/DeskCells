@@ -22,3 +22,15 @@ function Start-Check {
     $script:cursor = New-Object Poc+POINT; [void][Mouse]::GetCursorPos([ref]$script:cursor)
 }
 function Stop-Check { if ([Mouse]::Interference) { "NOTE: the mouse was moved by someone else $([Mouse]::Interference) times; results may be wrong" }; [void][Mouse]::SetCursorPos($script:cursor.X, $script:cursor.Y); "windows reopened by the script: $([Poc]::ReopenWindows())" }
+# UI Automation helpers for scripts that set $app and $data.
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [Windows.Automation.AutomationElement]
+function Find($id, $by = $A::AutomationIdProperty) {
+    $byPid = New-Object Windows.Automation.PropertyCondition $A::ProcessIdProperty, $app.Id
+    $byId = New-Object Windows.Automation.PropertyCondition $by, $id
+    foreach ($w in $A::RootElement.FindAll('Children', $byPid)) { $e = $w.FindFirst('Descendants', $byId); if ($e) { return $e } }
+    throw "control $id not found"
+}
+function Press($id, $by = $A::AutomationIdProperty) { (Find $id $by).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 300 }
+function Zone { (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones[0] }
+function Drag($x0, $y0, $x, $y) { [Mouse]::Down($x0, $y0); [Mouse]::DragTo($x0, $y0, $x, $y); [Mouse]::Up() }
