@@ -1,0 +1,68 @@
+using System.Text.RegularExpressions;
+
+namespace DesktopZones;
+
+/// <summary>A closed shape on the icon grid. Thickness is in physical pixels.</summary>
+internal sealed partial class Zone
+{
+    public const int MaxThickness = 12;
+    private const int MaxCoordinate = 1000;
+
+    public string Name { get; set; } = "";
+    public string Color { get; set; } = "#00C8FF";
+    public int Thickness { get; set; } = 4;
+    public IReadOnlyList<GridPoint> Corners { get; set; } = [];
+
+    public bool IsValid() =>
+        Name is not null && Color is not null && IsValidColor(Color) &&
+        Thickness is >= 1 and <= MaxThickness && Corners is not null && IsValidShape(Corners);
+
+    public static bool IsValidColor(string color) => ColorPattern().IsMatch(color);
+
+    /// <summary>True for a simple polygon: at least three corners and no edge touching or crossing another.</summary>
+    public static bool IsValidShape(IReadOnlyList<GridPoint> c)
+    {
+        var n = c.Count;
+        if (n < 3 || c.Any(p => Math.Abs(p.Column) > MaxCoordinate || Math.Abs(p.Row) > MaxCoordinate))
+            return false;
+
+        for (var i = 0; i < n; i++)
+        {
+            GridPoint a = c[i], b = c[(i + 1) % n], next = c[(i + 2) % n];
+            // Neighbouring edges share b; they overlap only if the outline folds straight back.
+            if (a == b || (Cross(a, b, next) == 0 && Dot(b, a, next) > 0))
+                return false;
+
+            for (var j = i + 2; j < n; j++)
+            {
+                if ((j + 1) % n != i && Touches(a, b, c[j], c[(j + 1) % n]))
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool Touches(GridPoint a, GridPoint b, GridPoint c, GridPoint d)
+    {
+        int d1 = Math.Sign(Cross(a, b, c)), d2 = Math.Sign(Cross(a, b, d));
+        int d3 = Math.Sign(Cross(c, d, a)), d4 = Math.Sign(Cross(c, d, b));
+        return (d1 * d2 < 0 && d3 * d4 < 0) ||
+            (d1 == 0 && Within(a, b, c)) || (d2 == 0 && Within(a, b, d)) ||
+            (d3 == 0 && Within(c, d, a)) || (d4 == 0 && Within(c, d, b));
+    }
+
+    /// <summary>For a point already known to be on the line through a and b.</summary>
+    private static bool Within(GridPoint a, GridPoint b, GridPoint p) =>
+        p.Column >= Math.Min(a.Column, b.Column) && p.Column <= Math.Max(a.Column, b.Column) &&
+        p.Row >= Math.Min(a.Row, b.Row) && p.Row <= Math.Max(a.Row, b.Row);
+
+    private static int Cross(GridPoint o, GridPoint a, GridPoint b) =>
+        (a.Column - o.Column) * (b.Row - o.Row) - (a.Row - o.Row) * (b.Column - o.Column);
+
+    private static int Dot(GridPoint o, GridPoint a, GridPoint b) =>
+        (a.Column - o.Column) * (b.Column - o.Column) + (a.Row - o.Row) * (b.Row - o.Row);
+
+    [GeneratedRegex("^#[0-9A-Fa-f]{6}$")]
+    private static partial Regex ColorPattern();
+}

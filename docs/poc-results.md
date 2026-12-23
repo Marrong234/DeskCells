@@ -11,6 +11,7 @@
 | 2. 입력 통과 | 통과 | 더블클릭, 휠, 아이콘 드래그, 파일 드롭 |
 | 3. 창 계층 | 통과 | 잠금, 절전, 전체 화면 앱, 가상 데스크톱, 배경화면 변경 |
 | 4. 격자와 Snapping | 통과 | 보조 모니터, 자동 정렬 켬, 그리드 맞춤 끔 |
+| 5. 다각형 편집 | 통과 | 125/150% 배율에서의 편집, 보조 모니터 |
 
 방식 A(독립 창)를 유지한다. 방식 B(`SetParent`)는 필요하지 않았다.
 
@@ -58,15 +59,33 @@
 ### 테스트 중 문제
 첫 배율 실험에서 스크립트가 배율을 복원하지 않아 화면이 약 1분간 150%로 남았다. `Progman`의 DPI가 배율 변경 후에도 96으로 보고되는 것이 원인이었다. 이제 모니터 DPI로 확인하며, 배율과 아이콘은 모두 복원했다.
 
+## PoC 5
+결과: 통과. 실제 마우스 입력으로 편집하고 저장 파일을 확인했다(`Check-Edit.ps1`, 16개 항목).
+
+- 꼭짓점 이동, 추가, 삭제와 구역 전체 이동이 모두 격자에 맞춰진다. 자기 교차와 꼭짓점 3개 미만은 거부한다.
+- 이름, 색상, 두께(1~12px)는 바꾸는 즉시 `%LOCALAPPDATA%\DesktopZones\zones.json`에 저장된다. 꼭짓점은 격자 좌표다.
+- 재실행 후 같은 모양으로 그려진다. 편집을 끝내면 입력 통과가 돌아온다. 아이콘 위치는 그대로다.
+- 손상된 파일은 `.bak`으로 보관하고, 읽을 수 있는 구역만 불러온다(단위 테스트).
+- 편집을 시작하면 다른 창을 최소화하고 끝나면 되돌린다(`Shell.Application`의 `MinimizeAll`/`UndoMinimizeAll`).
+- 유휴 60초 CPU가 1.04%로 기준(1%)을 넘어, 아이콘 위치를 격자가 바뀐 직후와 10초마다 한 번만 읽도록 줄였다. 이후 앱 0.86%, Explorer 0.16%. **기준은 만족하지만 여유가 작다.**
+
+### 원인을 밝히지 못한 실패
+첫 실행에서 꼭짓점 끌기 2회가 먹지 않았다. 이후 12회는 모두 통과했다(일부는 임시 기록이나 지연을 넣은 빌드). 앱 지연 때문이라고 추정했으나, 지연을 일부러 넣어도 재현되지 않아 그 수정은 되돌렸다. 검사 중 실제 마우스가 움직였을 가능성이 있어, 이제 이를 감지하면 `NOTE`를 출력한다.
+
+### 확인하지 못한 것
+125%와 150% 배율에서의 편집 조작, 보조 모니터, 두께 5px 이상에서 아이콘과 겹치는 정도, 이름표가 위 칸 아이콘의 긴 이름을 가리는 정도.
+
 ## 프로그램과 무관한 Windows 동작
 `Win+D` 상태에서 새 창을 열었다 닫으면 다시 `Win+D`를 눌러도 이전 창이 복원되지 않는다. 프로그램을 끈 상태에서도 같았다.
 
 ## 다시 실행하기
-`DesktopZones.exe`를 실행하고, (600,200)을 덮는 일반 창을 하나 연 상태에서 실행한다. `Check-Idle.ps1` 외에는 마우스와 키보드를 조작하며, `Check-Explorer.ps1`은 Explorer를 재시작하고 앱을 종료한다.
+`Start-App.ps1`로 테스트용 구역을 띄우고(사용자 구역 파일은 쓰지 않음), (600,200)을 덮는 일반 창을 하나 연 상태에서 실행한다. `Check-Idle.ps1` 외에는 마우스와 키보드를 조작하며, `Check-Explorer.ps1`은 Explorer를 재시작하고 앱을 종료한다.
 
 ```
+powershell -ExecutionPolicy Bypass -File tests/poc/Start-App.ps1
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Idle.ps1
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Desktop.ps1            # -InputOnly: 앱 없이 기준값 측정
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Explorer.ps1
+powershell -ExecutionPolicy Bypass -File tests/poc/Check-Edit.ps1               # 앱을 직접 켜고 끔
 powershell -ExecutionPolicy Bypass -File tests/poc/Check-Grid.ps1               # 배율까지: -Command "& tests/poc/Check-Grid.ps1 -Steps 0,1,2"
 ```

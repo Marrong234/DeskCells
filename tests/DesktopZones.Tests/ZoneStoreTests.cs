@@ -1,0 +1,69 @@
+namespace DesktopZones.Tests;
+
+public sealed class ZoneStoreTests : IDisposable
+{
+    private readonly string _folder = Directory.CreateTempSubdirectory("DesktopZonesTests").FullName;
+    private string File_ => Path.Combine(_folder, "sub", "zones.json");
+
+    public void Dispose() => Directory.Delete(_folder, recursive: true);
+
+    [Fact]
+    public void MissingFileIsEmpty()
+    {
+        var store = new ZoneStore(File_);
+        Assert.Empty(store.Load());
+        Assert.Null(store.BackupPath);
+    }
+
+    [Fact]
+    public void RoundTrips()
+    {
+        var zone = new Zone { Name = "작업 \"A\"", Color = "#FF8800", Thickness = 7, Corners = ZoneTests.Parse("6,2 11,2 11,5 9,5 9,4 6,4") };
+        var store = new ZoneStore(File_);
+        store.Save([new Zone { Name = "old", Corners = ZoneTests.Parse("0,0 1,0 1,1") }]);
+        store.Save([zone]);
+
+        var loaded = Assert.Single(new ZoneStore(File_).Load());
+        Assert.Equal((zone.Name, zone.Color, zone.Thickness), (loaded.Name, loaded.Color, loaded.Thickness));
+        Assert.Equal(zone.Corners, loaded.Corners);
+        Assert.Single(Directory.GetFiles(Path.GetDirectoryName(File_)!)); // No temporary or backup file left.
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("{ broken")]
+    [InlineData("null")]
+    [InlineData("[]")]
+    [InlineData("""{"version":99,"zones":[]}""")]
+    [InlineData("""{"version":1,"zones":null}""")]
+    [InlineData("""{"version":1,"zones":[null]}""")]
+    [InlineData("""{"version":1,"zones":[{"name":null,"color":null,"corners":null}]}""")]
+    public void UnreadableFileIsKeptAside(string content)
+    {
+        Write(content);
+        var store = new ZoneStore(File_);
+        Assert.Empty(store.Load());
+        store.Save([]);
+        Assert.Equal(content, File.ReadAllText(store.BackupPath!));
+    }
+
+    [Fact]
+    public void InvalidZoneIsDroppedAndOthersKept()
+    {
+        const string content = """
+            {"version":1,"zones":[
+              {"name":"ok","color":"#112233","thickness":2,"corners":[{"column":0,"row":0},{"column":2,"row":0},{"column":2,"row":2}]},
+              {"name":"bad","color":"#112233","thickness":2,"corners":[{"column":0,"row":0},{"column":2,"row":0}]}]}
+            """;
+        Write(content);
+        var store = new ZoneStore(File_);
+        Assert.Equal("ok", Assert.Single(store.Load()).Name);
+        Assert.Equal(content, File.ReadAllText(store.BackupPath!));
+    }
+
+    private void Write(string content)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(File_)!);
+        File.WriteAllText(File_, content);
+    }
+}

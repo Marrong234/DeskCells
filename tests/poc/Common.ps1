@@ -21,4 +21,4 @@ function Start-Check {
     [Poc]::RememberOpenWindows()
     $script:cursor = New-Object Poc+POINT; [void][Mouse]::GetCursorPos([ref]$script:cursor)
 }
-function Stop-Check { [void][Mouse]::SetCursorPos($script:cursor.X, $script:cursor.Y); "windows reopened by the script: $([Poc]::ReopenWindows())" }
+function Stop-Check { if ([Mouse]::Interference) { "NOTE: the mouse was moved by someone else $([Mouse]::Interference) times; results may be wrong" }; [void][Mouse]::SetCursorPos($script:cursor.X, $script:cursor.Y); "windows reopened by the script: $([Poc]::ReopenWindows())" }

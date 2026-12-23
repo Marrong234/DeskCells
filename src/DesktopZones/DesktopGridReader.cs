@@ -11,12 +11,19 @@ using Windows.Win32.UI.Shell.Common;
 namespace DesktopZones;
 
 /// <summary>Reads the icon grid of the primary monitor from the shell. Never changes anything.</summary>
-internal static class DesktopGridReader
+internal sealed class DesktopGridReader
 {
     private static readonly Guid SidTopLevelBrowser = new("4C96BE40-915C-11CF-99D3-00AA004AE837");
 
+    // Reading every icon position is the expensive part. Do it while Windows settles after a change, then only now and then.
+    private const int SettlingReads = 5, RefreshInterval = 10;
+
+    private (System.Drawing.Point Spacing, uint Dpi, RECT WorkArea) _layout;
+    private DesktopGrid _grid;
+    private int _readsSinceChange;
+
     /// <summary>Returns null while the shell cannot be read, for example during an Explorer restart.</summary>
-    public static DesktopGrid? TryRead()
+    public DesktopGrid? TryRead()
     {
         // Release every shell object after each read. Holding the view keeps Explorer from exiting and,
         // after a restart, would keep answering for the old desktop.
@@ -36,7 +43,7 @@ internal static class DesktopGridReader
         }
     }
 
-    private static unsafe DesktopGrid? Read(IFolderView2 view)
+    private unsafe DesktopGrid? Read(IFolderView2 view)
     {
         var monitor = PInvoke.MonitorFromPoint(default, MONITOR_FROM_FLAGS.MONITOR_DEFAULTTOPRIMARY);
         var info = new MONITORINFO { cbSize = (uint)sizeof(MONITORINFO) };
@@ -48,6 +55,11 @@ internal static class DesktopGridReader
         view.GetSpacing(&spacing);
         if (spacing.X <= 0 || spacing.Y <= 0)
             return null;
+
+        var layout = (spacing, dpi, info.rcWork);
+        _readsSinceChange = layout.Equals(_layout) ? _readsSinceChange + 1 : 0;
+        if (_readsSinceChange > SettlingReads && _readsSinceChange % RefreshInterval != 0)
+            return _grid;
 
         view.ItemCount(_SVGIO.SVGIO_ALLVIEW, out var count);
         var xs = new List<int>(count);
@@ -69,8 +81,9 @@ internal static class DesktopGridReader
             }
         }
 
+        _layout = layout; // Only after every read succeeded, so a failed attempt is repeated in full.
         var scale = dpi / 96.0;
-        return new DesktopGrid(info.rcWork.left, info.rcWork.top,
+        return _grid = new DesktopGrid(info.rcWork.left, info.rcWork.top,
             DesktopGrid.FitCellSize(spacing.X, scale, xs), DesktopGrid.FitCellSize(spacing.Y, scale, ys));
     }
 

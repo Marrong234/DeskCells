@@ -2,7 +2,7 @@
 A lightweight Windows desktop organizer with customizable zones.
 
 
-> Status: proof of concept. The app only draws one hardcoded zone so far. See the [plan](docs/poc-plan.md) and [results](docs/poc-results.md) (Korean).
+> Status: proof of concept. Zones can be drawn, styled and saved; opening settings from a shortcut comes next. See the [plan](docs/poc-plan.md) and [results](docs/poc-results.md) (Korean).
 
 ## Development
 

@@ -16,11 +16,11 @@ internal sealed class OverlayWindow : Window
 
     private readonly WINEVENTPROC _onWinEvent; // Keeps the callback alive while the hooks exist.
     private readonly List<UnhookWinEventSafeHandle> _hooks = [];
-    private readonly ZoneVisual _zone = new();
+
     private readonly CancellationTokenSource _closed = new();
     private HWND _hwnd;
 
-    public OverlayWindow()
+    public OverlayWindow(List<Zone> zones)
     {
         _onWinEvent = (_, _, _, _, _, _, _) => KeepAboveDesktop();
         Title = "Desktop Zones Overlay";
@@ -30,7 +30,7 @@ internal sealed class OverlayWindow : Window
         Background = Brushes.Transparent;
         ShowActivated = false;
         Focusable = false;
-        Content = _zone;
+        Content = Zones = new ZoneVisual(zones);
     }
 
     protected override void OnSourceInitialized(EventArgs e)
@@ -62,20 +62,32 @@ internal sealed class OverlayWindow : Window
     /// <summary>Polls because the shell has no notification for icon spacing. Off the UI thread in case Explorer hangs.</summary>
     private async void FollowGrid() // async void: an unexpected error must crash visibly, not end the loop silently.
     {
+        var reader = new DesktopGridReader();
         using var timer = new PeriodicTimer(TimeSpan.FromSeconds(1));
         try
         {
             do
             {
                 // Keep the last known grid while the shell is unavailable.
-                if (await Task.Run(DesktopGridReader.TryRead) is { } grid)
-                    _zone.Grid = grid;
+                if (await Task.Run(reader.TryRead) is { } grid)
+                    Zones.Grid = grid;
             }
             while (await timer.WaitForNextTickAsync(_closed.Token));
         }
         catch (OperationCanceledException)
         {
         }
+    }
+
+    public ZoneVisual Zones { get; }
+
+    /// <summary>Edit mode takes the mouse; otherwise all input passes through to the desktop.</summary>
+    public void SetEditing(bool editing)
+    {
+        var style = PInvoke.GetWindowLong(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE);
+        const int transparent = (int)WINDOW_EX_STYLE.WS_EX_TRANSPARENT;
+        PInvoke.SetWindowLong(_hwnd, WINDOW_LONG_PTR_INDEX.GWL_EXSTYLE, editing ? style & ~transparent : style | transparent);
+        Zones.Editing = editing;
     }
 
     protected override void OnClosed(EventArgs e)
