@@ -10,6 +10,7 @@
     <!-- IShellBrowser is only generated per architecture; the members used here are the same on x64 and Arm64. -->
     <CsWin32PlatformTarget>x64</CsWin32PlatformTarget>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\..\assets\desktop-zones.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>

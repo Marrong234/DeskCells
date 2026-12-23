@@ -1,3 +1,5 @@
+<img src="assets/desktop-zones.svg" width="72" alt="Desktop Zones logo">
+
 # desktop-zones
 A lightweight Windows desktop organizer with customizable zones.
 
