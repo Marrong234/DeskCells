@@ -8,6 +8,20 @@ public sealed class ZoneStoreTests : IDisposable
     public void Dispose() => Directory.Delete(_folder, recursive: true);
 
     [Fact]
+    public void ThemeRoundTripsAndIsOptional()
+    {
+        Write("""{"version":1,"zones":[]}""");
+        var store = new ZoneStore(File_);
+        store.Load();
+        Assert.Null(store.Theme);
+        store.Theme = "Paper";
+        store.Save([]);
+        var again = new ZoneStore(File_);
+        again.Load();
+        Assert.Equal(("Paper", null), (again.Theme, again.BackupPath));
+    }
+
+    [Fact]
     public void MissingFileIsEmpty()
     {
         var store = new ZoneStore(File_);

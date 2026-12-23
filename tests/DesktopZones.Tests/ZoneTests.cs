@@ -28,6 +28,15 @@ public class ZoneTests
     public void RejectsBadStyle(string color, int thickness) =>
         Assert.False(new Zone { Color = color, Thickness = thickness, Corners = Parse("0,0 3,0 3,2") }.IsValid());
 
+    [Theory]
+    [InlineData(true, 0, 0)]
+    [InlineData(true, 90, 100)]
+    [InlineData(false, 91, 0)]
+    [InlineData(false, -1, 0)]
+    [InlineData(false, 0, 101)]
+    public void ValidatesTransparency(bool expected, int border, int fill) =>
+        Assert.Equal(expected, new Zone { BorderTransparency = border, FillTransparency = fill, Corners = Parse("0,0 3,0 3,2") }.IsValid());
+
     internal static GridPoint[] Parse(string s) =>
         [.. s.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(p => p.Split(',')).Select(p => new GridPoint(int.Parse(p[0]), int.Parse(p[1])))];
 }

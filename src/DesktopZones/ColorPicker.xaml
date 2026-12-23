@@ -21,27 +21,34 @@
             </Setter>
         </Style>
     </UserControl.Resources>
-    <Grid>
-        <ToggleButton x:Name="OpenButton" Padding="6,4">
-            <StackPanel Orientation="Horizontal">
-                <Border x:Name="Sample" Width="36" Height="14" BorderBrush="#60000000" BorderThickness="1" />
-                <TextBlock x:Name="SampleText" Text="자동" />
-                <TextBlock Text="▾" Margin="6,0,0,0" />
-            </StackPanel>
+    <Border x:Name="Field" CornerRadius="7" Background="{DynamicResource Back}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+        <DockPanel>
+        <Border x:Name="Sample" Width="17" Height="17" CornerRadius="5" Margin="9,0,0,0" BorderBrush="#30808080" BorderThickness="1"
+                MouseLeftButtonUp="Sample_Click" />
+        <ToggleButton x:Name="OpenButton" DockPanel.Dock="Right" Width="32" AutomationProperties.Name="색상표 열기">
+            <ToggleButton.Template>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border Background="Transparent">
+                        <Path Data="M0 0H10L5 6Z" Fill="{DynamicResource Muted}" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                </ControlTemplate>
+            </ToggleButton.Template>
         </ToggleButton>
-        <Popup x:Name="Palette" StaysOpen="False" PlacementTarget="{Binding ElementName=OpenButton}"
+        <Popup x:Name="Palette" StaysOpen="False" AllowsTransparency="True" DockPanel.Dock="Right" PlacementTarget="{Binding ElementName=Field}" VerticalOffset="3"
                IsOpen="{Binding IsChecked, ElementName=OpenButton, Mode=TwoWay}"
                Opened="Palette_Opened" Closed="Palette_Closed" PreviewKeyDown="Palette_KeyDown">
-            <Border Background="White" BorderBrush="#A0A0A0" BorderThickness="1" Padding="8">
+            <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="9" Padding="10">
                 <StackPanel>
-                    <Button x:Name="AutoButton" Content="자동 (구역 색에 맞춤)" Padding="8,3" Margin="1,0,1,8" Click="Auto_Click" />
+                    <Button x:Name="AutoButton" Content="자동 (구역 색에 맞춤)" Padding="8,5" Margin="1,0,1,8" Click="Auto_Click" />
                     <TextBlock Text="테마 색" Margin="1,0,0,3" />
                     <UniformGrid x:Name="ThemeColors" Columns="10" />
                     <TextBlock Text="표준 색" Margin="1,8,0,3" />
                     <UniformGrid x:Name="StandardColors" Columns="10" />
-                    <Button x:Name="MoreButton" Content="다른 색..." Padding="8,3" Margin="1,8,1,0" Click="More_Click" />
+                    <Button x:Name="MoreButton" Content="다른 색..." Padding="8,5" Margin="1,8,1,0" Click="More_Click" />
                 </StackPanel>
             </Border>
         </Popup>
-    </Grid>
+        <TextBox x:Name="ColorBox" MaxLength="7" Background="Transparent" BorderThickness="0" Padding="5,0,0,0" TextChanged="ColorBox_TextChanged" LostKeyboardFocus="ColorBox_LostFocus" />
+        </DockPanel>
+    </Border>
 </UserControl>

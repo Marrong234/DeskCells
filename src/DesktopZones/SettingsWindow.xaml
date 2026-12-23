@@ -2,58 +2,182 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:local="clr-namespace:DesktopZones"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Desktop Zones 설정" Width="380" SizeToContent="Height"
-        ResizeMode="CanMinimize" WindowStartupLocation="Manual">
-    <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Margin="16">
-        <ListBox x:Name="ZoneList" Height="90" DisplayMemberPath="Name" SelectionChanged="ZoneList_SelectionChanged"
-                 AutomationProperties.Name="구역 목록" />
-        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-            <Button x:Name="AddButton" Content="새 구역" Padding="12,4" Click="Add_Click" />
-            <Button x:Name="DeleteButton" Content="삭제" Padding="12,4" Margin="8,0,0,0" Click="Delete_Click" />
-        </StackPanel>
+        Title="DeskCells 설정" ResizeMode="CanMinimize" WindowStartupLocation="Manual"
+        FontFamily="Segoe UI, Malgun Gothic" FontSize="13" UseLayoutRounding="True"
+        Background="{DynamicResource Back}" Foreground="{DynamicResource Ink}">
+    <Window.Resources>
+        <ResourceDictionary Source="SettingsStyles.xaml" />
+    </Window.Resources>
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="52" ResizeBorderThickness="0" GlassFrameThickness="0,0,0,1" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
 
-        <StackPanel x:Name="Details" Margin="0,16,0,0">
-            <Label Content="이름" Target="{Binding ElementName=NameBox}" Padding="0,0,0,2" />
-            <TextBox x:Name="NameBox" MaxLength="60" Padding="4" TextChanged="NameBox_TextChanged" />
-            <Label Content="색상" Target="{Binding ElementName=ColorBox}" Padding="0,8,0,2" />
-            <StackPanel Orientation="Horizontal">
-                <TextBox x:Name="ColorBox" Width="80" MaxLength="7" Padding="4" TextChanged="ColorBox_TextChanged" />
-                <local:ColorPicker x:Name="ZoneColor" Margin="8,0,0,0" AutomationProperties.Name="구역 색상 고르기" />
-            </StackPanel>
-            <Label x:Name="ThicknessLabel" Target="{Binding ElementName=ThicknessSlider}" Padding="0,8,0,2" />
-            <Slider x:Name="ThicknessSlider" Minimum="1" Maximum="12" IsSnapToTickEnabled="True" TickFrequency="1"
-                    ValueChanged="ThicknessSlider_ValueChanged" />
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock Text="모서리" />
-                <RadioButton x:Name="SquareBox" Content="각지게" Margin="12,0,0,0" GroupName="Corners" />
-                <RadioButton x:Name="RoundBox" Content="둥글게" Margin="12,0,0,0" GroupName="Corners"
-                             Checked="Corners_Changed" Unchecked="Corners_Changed" />
-            </StackPanel>
+    <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Height="52">
+            <Viewbox Width="25.6" Height="25.6" Margin="21,0,0,0">
+                <Canvas Width="128" Height="128">
+                    <Path Fill="#3C55F5" Data="M12 0H68Q80 0 80 12V32Q80 44 68 44H52Q44 44 44 52V116Q44 128 32 128H12Q0 128 0 116V12Q0 0 12 0Z" />
+                    <Rectangle Canvas.Left="92" Width="36" Height="36" RadiusX="10" RadiusY="10" Fill="#FFB226" />
+                    <Rectangle Canvas.Left="56" Canvas.Top="56" Width="72" Height="72" RadiusX="16" RadiusY="16" Fill="#00C6A1" />
+                </Canvas>
+            </Viewbox>
+            <TextBlock Text="DeskCells" FontSize="18" FontWeight="Bold" Margin="10,0,0,0" VerticalAlignment="Center" />
+            <TextBlock Text="설정" Foreground="{DynamicResource Muted}" Margin="12,2,0,0" VerticalAlignment="Center" />
+            <Button x:Name="CloseButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Click="Close_Click" AutomationProperties.Name="닫기">
+                <Path Data="M0 0L10 10M10 0L0 10" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" />
+            </Button>
+            <Button x:Name="MinimizeButton" DockPanel.Dock="Right" Style="{StaticResource Caption}" Click="Minimize_Click" AutomationProperties.Name="최소화">
+                <Path Data="M0 0H11" Stroke="{DynamicResource Muted}" StrokeThickness="1.3" />
+            </Button>
+            <Border />
+        </DockPanel>
 
-            <Separator Margin="0,14,0,6" />
-            <TextBlock Text="이름표" FontWeight="SemiBold" />
-            <Label Content="글꼴" Target="{Binding ElementName=FontBox}" Padding="0,8,0,2" />
-            <ComboBox x:Name="FontBox" DisplayMemberPath="Name" SelectedValuePath="Source" SelectionChanged="FontBox_SelectionChanged">
-                <ComboBox.ItemsPanel>
-                    <ItemsPanelTemplate><VirtualizingStackPanel /></ItemsPanelTemplate>
-                </ComboBox.ItemsPanel>
-            </ComboBox>
-            <Label x:Name="FontSizeLabel" Target="{Binding ElementName=FontSizeSlider}" Padding="0,8,0,2" />
-            <Slider x:Name="FontSizeSlider" Minimum="8" Maximum="48" IsSnapToTickEnabled="True" TickFrequency="1"
-                    ValueChanged="FontSizeSlider_ValueChanged" />
-            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                <TextBlock Text="글자 색" VerticalAlignment="Center" />
-                <local:ColorPicker x:Name="FontColor" AllowAuto="True" Margin="12,0,0,0" AutomationProperties.Name="글자 색 고르기" />
-                <Button x:Name="ResetLabelButton" Content="크기와 위치 초기화" Padding="8,3" Margin="12,0,0,0" Click="ResetLabel_Click" />
-            </StackPanel>        </StackPanel>
+        <Grid DockPanel.Dock="Bottom" Height="56" Margin="20,0">
+            <Border Height="1" VerticalAlignment="Top" Background="{DynamicResource Line}" />
+            <DockPanel LastChildFill="False">
+                <CheckBox x:Name="AutostartBox" Content="Windows 시작 시 자동 실행" FontSize="12" VerticalAlignment="Center"
+                          Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
+                <Button x:Name="ExitButton" DockPanel.Dock="Right" Style="{StaticResource Link}" Foreground="{DynamicResource Muted}"
+                        Content="프로그램 종료" VerticalAlignment="Center" Click="Exit_Click" />
+                <ComboBox x:Name="ThemeBox" DockPanel.Dock="Right" Width="100" Height="28" FontSize="12" Margin="8,0,10,0" VerticalAlignment="Center"
+                          DisplayMemberPath="Value" SelectedValuePath="Key" SelectionChanged="ThemeBox_SelectionChanged" AutomationProperties.Name="디자인"
+                          ToolTip="창 디자인. 자동은 Windows가 밝은 모드면 Dock, 어두운 모드면 Orbit을 씁니다." />
+                <TextBlock x:Name="ThemeCaption" DockPanel.Dock="Right" Text="디자인" FontSize="12" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" />
+            </DockPanel>
+        </Grid>
 
-        <Button x:Name="EditButton" Content="모양과 이름표 편집" Padding="12,6" Margin="0,16,0,0" Click="Edit_Click" />
-        <TextBlock x:Name="EditHint" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"
-                   Text="흰 점을 끌면 꼭짓점이 움직입니다. 변 가운데의 회색 점을 끌면 꼭짓점이 추가되고, 흰 점을 우클릭하면 삭제됩니다. 구역 안쪽을 끌면 전체가 움직입니다.&#10;이름표를 끌면 선을 따라 움직이고, 이름표의 흰 네모를 끌면 크기가 바뀝니다. 이름표를 두 번 클릭하면 이름을 고칠 수 있습니다." />
-        <CheckBox x:Name="AutostartBox" Content="Windows 시작 시 자동 실행" Margin="0,16,0,0"
-                  Checked="Autostart_Changed" Unchecked="Autostart_Changed" />
-        <Button x:Name="ExitButton" Content="프로그램 종료" HorizontalAlignment="Right" Padding="12,4" Margin="0,16,0,0" Click="Exit_Click" />
-    </StackPanel>
-    </ScrollViewer>
+        <!-- SettingsTheme places the parts; the window scrolls only when the screen is too low for it. -->
+        <ScrollViewer x:Name="Scroller" VerticalScrollBarVisibility="Auto" Focusable="False">
+            <Canvas x:Name="Parts" HorizontalAlignment="Left">
+                <Border x:Name="ZonesCard" Style="{StaticResource CardBox}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <DockPanel x:Name="ZonesTitle" Grid.ColumnSpan="2" Margin="15,15,17,9">
+                            <TextBlock Style="{StaticResource Heading}" Text="내 구역" />
+                            <TextBlock x:Name="ZoneCount" HorizontalAlignment="Right" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" />
+                        </DockPanel>
+                        <ListBox x:Name="ZoneList" Grid.Row="1" SelectionChanged="ZoneList_SelectionChanged" PreviewMouseWheel="ZoneList_MouseWheel"
+                                 AutomationProperties.Name="구역 목록" />
+                        <Grid x:Name="ZoneButtons">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="AddButton" Content="＋ 새 구역" MinWidth="74" Click="Add_Click" AutomationProperties.Name="새 구역" />
+                            <Button x:Name="DeleteButton" Grid.Column="1" Content="삭제" Width="52" Margin="6,0,0,0" Click="Delete_Click" />
+                        </Grid>
+                    </Grid>
+                </Border>
+
+                <Grid x:Name="PreviewArea">
+                    <local:ZonePreview x:Name="Preview" />
+                    <!-- While editing, the real zone is on the desktop and the preview makes room for help. -->
+                    <Border x:Name="EditHint" Style="{StaticResource CardBox}" Visibility="Collapsed" Padding="16,8">
+                        <TextBlock TextWrapping="Wrap" VerticalAlignment="Center" FontSize="12" LineHeight="18"
+                                   Text="• 흰 점 끌기: 꼭짓점 이동, 우클릭: 삭제&#10;• 회색 점 끌기: 꼭짓점 추가&#10;• 구역 안쪽 끌기: 전체 이동&#10;• 이름표 끌기: 선을 따라 이동&#10;• 이름표의 흰 네모 끌기: 크기 조정&#10;• 이름표 두 번 클릭: 이름 수정" />
+                    </Border>
+                </Grid>
+
+                <Border x:Name="ShapeCard" Style="{StaticResource CardBox}">
+                    <Grid Margin="17,0" VerticalAlignment="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="ShapeNames" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="48" />
+                            <RowDefinition Height="42" />
+                            <RowDefinition Height="43" />
+                            <RowDefinition Height="43" />
+                            <RowDefinition Height="43" />
+                            <RowDefinition Height="54" />
+                            <RowDefinition Height="34" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Heading}" Text="구역 모양" Grid.ColumnSpan="2" Margin="0,15,0,0" />
+                        <TextBlock Grid.Row="1" Text="이름" Margin="0,8,0,0" />
+                        <TextBox x:Name="NameBox" Grid.Row="1" Grid.Column="1" Height="33" VerticalAlignment="Top" MaxLength="60"
+                                 TextChanged="NameBox_TextChanged" AutomationProperties.Name="이름" />
+                        <TextBlock Grid.Row="2" Text="테두리 색상" Margin="0,8,0,0" />
+                        <local:ColorPicker x:Name="ZoneColor" Grid.Row="2" Grid.Column="1" Height="33" VerticalAlignment="Top" AutomationProperties.Name="테두리 색상" />
+
+                        <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Text="테두리 두께" />
+                        <TextBlock x:Name="ThicknessText" Grid.Row="3" Grid.Column="1" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" />
+                        <Slider x:Name="ThicknessSlider" Grid.Row="3" Grid.ColumnSpan="2" Minimum="1" Maximum="12" LargeChange="1" VerticalAlignment="Top" Margin="0,20,0,0"
+                                ValueChanged="Slider_ValueChanged" AutomationProperties.Name="테두리 두께" />
+                        <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Text="테두리 투명도" />
+                        <TextBlock x:Name="BorderTransparencyText" Grid.Row="4" Grid.Column="1" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" />
+                        <Slider x:Name="BorderTransparencySlider" Grid.Row="4" Grid.ColumnSpan="2" Maximum="90" LargeChange="10" VerticalAlignment="Top" Margin="0,20,0,0"
+                                ValueChanged="Slider_ValueChanged" AutomationProperties.Name="테두리 투명도" />
+                        <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Text="안쪽 투명도" />
+                        <TextBlock x:Name="FillTransparencyText" Grid.Row="5" Grid.Column="1" HorizontalAlignment="Right" Foreground="{DynamicResource Accent}" FontWeight="SemiBold" />
+                        <Slider x:Name="FillTransparencySlider" Grid.Row="5" Grid.ColumnSpan="2" Maximum="100" LargeChange="10" VerticalAlignment="Top" Margin="0,20,0,0"
+                                ValueChanged="Slider_ValueChanged" AutomationProperties.Name="안쪽 투명도" />
+
+                        <TextBlock Grid.Row="6" Text="모서리" VerticalAlignment="Center" />
+                        <Border Grid.Row="6" Grid.Column="1" CornerRadius="9" Padding="2" Background="{DynamicResource Back}" BorderBrush="{DynamicResource Line}" BorderThickness="1">
+                            <UniformGrid Rows="1">
+                                <RadioButton x:Name="SquareBox" Content="각지게" GroupName="Corners" />
+                                <RadioButton x:Name="RoundBox" Content="둥글게" GroupName="Corners" Checked="Corners_Changed" Unchecked="Corners_Changed" />
+                            </UniformGrid>
+                        </Border>
+                    </Grid>
+                </Border>
+
+                <Border x:Name="LabelCard" Style="{StaticResource CardBox}">
+                    <Grid Margin="17,0" VerticalAlignment="Top">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition x:Name="LabelNames" />
+                            <ColumnDefinition />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="50" />
+                            <RowDefinition Height="41" />
+                            <RowDefinition Height="41" />
+                            <RowDefinition Height="33" />
+                        </Grid.RowDefinitions>
+                        <TextBlock Style="{StaticResource Heading}" Text="이름표" Margin="0,15,0,0" />
+                        <Button x:Name="ResetLabelButton" Grid.ColumnSpan="2" Style="{StaticResource Link}" Content="크기와 위치 초기화"
+                                HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,14,0,0" Click="ResetLabel_Click" />
+                        <TextBlock Grid.Row="1" Text="글꼴" Margin="0,8,0,0" />
+                        <ComboBox x:Name="FontBox" Grid.Row="1" Grid.Column="1" Height="33" VerticalAlignment="Top" DisplayMemberPath="Name" SelectedValuePath="Source"
+                                  SelectionChanged="FontBox_SelectionChanged" AutomationProperties.Name="글꼴" />
+                        <TextBlock Grid.Row="2" Text="글자 크기" Margin="0,8,0,0" />
+                        <ComboBox x:Name="FontSizeBox" Grid.Row="2" Grid.Column="1" Height="33" VerticalAlignment="Top" ItemStringFormat="{}{0} px"
+                                  SelectionChanged="FontSizeBox_SelectionChanged" AutomationProperties.Name="글자 크기" />
+                        <TextBlock Grid.Row="3" Text="글자 색상" Margin="0,8,0,0" />
+                        <local:ColorPicker x:Name="FontColor" Grid.Row="3" Grid.Column="1" AllowAuto="True" AutomationProperties.Name="글자 색상" />
+                    </Grid>
+                </Border>
+
+                <Border x:Name="SummaryCard" Background="{DynamicResource Soft}" CornerRadius="{DynamicResource CardRadius}" Padding="17,0">
+                    <StackPanel VerticalAlignment="Center">
+                        <TextBlock x:Name="SummaryName" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource Accent}" TextTrimming="CharacterEllipsis" />
+                        <TextBlock x:Name="SummaryText" FontSize="12" TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </Border>
+
+                <Border x:Name="SampleCard" Background="{DynamicResource Soft}" CornerRadius="{DynamicResource CardRadius}">
+                    <StackPanel Margin="22,16,22,0">
+                        <TextBlock Text="이름표 미리보기" FontWeight="SemiBold" Foreground="{DynamicResource Accent}" />
+                        <Border Height="58" Margin="0,14,0,0" CornerRadius="9" Background="#25233F" ClipToBounds="True">
+                            <Border x:Name="SampleBox" HorizontalAlignment="Center" VerticalAlignment="Center" Padding="4,0">
+                                <TextBlock x:Name="SampleText" TextTrimming="CharacterEllipsis" />
+                            </Border>
+                        </Border>
+                    </StackPanel>
+                </Border>
+
+                <Button x:Name="EditButton" Style="{StaticResource Primary}" Content="모양과 이름표 편집" Click="Edit_Click" />
+                <TextBlock x:Name="Note" Text="미리보기에는 선택한 구역만 표시돼요." Foreground="{DynamicResource Muted}" />
+            </Canvas>
+        </ScrollViewer>
+    </DockPanel>
 </Window>

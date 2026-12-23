@@ -53,11 +53,21 @@ try {
     Press '#7030A0' $A::NameProperty
     Check 'zone color from the palette' ((Zone).color -eq '#7030A0' -and (Pattern 'ColorBox' 'Value').Current.Value -eq '#7030A0') (Zone).color
 
+    # (700,450) is inside the zone; (800,301) is on its top line, clear of the label.
+    (Pattern 'FillTransparencySlider' 'RangeValue').SetValue(0); Start-Sleep -Milliseconds 300; $solid = [Poc]::Pixel(700, 450)
+    (Pattern 'FillTransparencySlider' 'RangeValue').SetValue(100); Start-Sleep -Milliseconds 300; $clear = [Poc]::Pixel(700, 450)
+    (Pattern 'FillTransparencySlider' 'RangeValue').SetValue(60)
+    $line = [Poc]::Pixel(800, 301); (Pattern 'BorderTransparencySlider' 'RangeValue').SetValue(50); Start-Sleep -Milliseconds 300
+    $half = 299, 300 | ForEach-Object { [Poc]::Pixel(800, $_) }; Shot 'transparent'; $z = Zone
+    Check 'inside from solid to clear' ($solid -eq 'FF7030A0' -and $clear -ne $solid -and $z.fillTransparency -eq 60) "$solid -> $clear"
+    Check 'border half transparent' ($line -eq 'FF7030A0' -and $half -notcontains $line -and $z.borderTransparency -eq 50) "$line -> $half"
+    (Pattern 'BorderTransparencySlider' 'RangeValue').SetValue(0)
+
     (Find 'FontColor').FindFirst('Descendants', (New-Object Windows.Automation.PropertyCondition $A::AutomationIdProperty, 'OpenButton')).GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 400
     Press '#FFFF00' $A::NameProperty
     Check 'text color from the palette' ((Zone).fontColor -eq '#FFFF00') (Zone).fontColor
 
-    (Pattern 'FontSizeSlider' 'RangeValue').SetValue(18)
+    (Pattern 'FontSizeBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('{HOME}{DOWN 10}{ENTER}'); Start-Sleep -Milliseconds 300
     (Pattern 'FontBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 300
     [Windows.Forms.SendKeys]::SendWait('{HOME}{ENTER}'); Start-Sleep -Milliseconds 300; $z = Zone
     Check 'font and size saved' ($z.fontSize -eq 18 -and $z.fontFamily -ne 'Segoe UI') "$($z.fontFamily) $($z.fontSize)"

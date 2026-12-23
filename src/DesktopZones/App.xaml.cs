@@ -39,7 +39,7 @@ public partial class App : Application
         {
             if (_settings is null)
             {
-                _settings = new SettingsWindow(overlay, zones, () => store.Save(zones));
+                _settings = new SettingsWindow(overlay, zones, store);
                 _settings.Closed += (_, _) => _settings = null;
                 _settings.Show();
             }

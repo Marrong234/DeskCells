@@ -11,7 +11,7 @@ using Windows.Win32.UI.Controls.Dialogs;
 
 namespace DesktopZones;
 
-/// <summary>A button that opens a palette laid out like the one in Excel, with the Windows color dialog behind "more".</summary>
+/// <summary>A color field with a palette laid out like the one in Excel, with the Windows color dialog behind "more".</summary>
 public partial class ColorPicker : UserControl
 {
     // One column per hue; each row mixes it with white (positive) or black (negative).
@@ -25,6 +25,7 @@ public partial class ColorPicker : UserControl
     private static readonly COLORREF[] Custom = [.. Enumerable.Repeat(new COLORREF(0xFFFFFF), 16)];
 
     private string? _color;
+    private bool _showing; // While the text is set from code, so that does not count as typing.
 
     public ColorPicker()
     {
@@ -58,12 +59,43 @@ public partial class ColorPicker : UserControl
         set
         {
             _color = value;
-            Sample.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
-            SampleText.Visibility = value is null ? Visibility.Visible : Visibility.Collapsed;
-            Sample.Background = value is null ? null : new SolidColorBrush(Parse(value));
+            ShowSample();
+            ShowText();
         }
     }
 
+    private void ShowSample()
+    {
+        Sample.Visibility = _color is null ? Visibility.Collapsed : Visibility.Visible;
+        Sample.Background = _color is null ? null : new SolidColorBrush(Parse(_color));
+        Field.SetResourceReference(Border.BorderBrushProperty, "Line");
+    }
+
+    private void ShowText()
+    {
+        _showing = true;
+        ColorBox.Text = _color ?? (AllowAuto ? "자동" : "");
+        _showing = false;
+    }
+
+    private void ColorBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_showing)
+            return;
+        if (!Zone.IsValidColor(ColorBox.Text))
+        {
+            Field.BorderBrush = Brushes.Red; // Still being typed; the last valid color stays.
+            return;
+        }
+
+        _color = ColorBox.Text;
+        ShowSample();
+        Picked?.Invoke(_color);
+    }
+
+    private void ColorBox_LostFocus(object sender, KeyboardFocusChangedEventArgs e) => Color = _color;
+
+    private void Sample_Click(object sender, MouseButtonEventArgs e) => OpenButton.IsChecked = true;
     private static Color Parse(string color) => (Color)ColorConverter.ConvertFromString(color);
 
     private static string Mix(string color, double amount)

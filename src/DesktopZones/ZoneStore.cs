@@ -15,13 +15,16 @@ internal sealed class ZoneStore(string path)
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping, // Keeps Korean names readable; never embedded in HTML.
     };
 
-    private sealed record ZoneFile(int Version, List<Zone?>? Zones);
+    private sealed record ZoneFile(int Version, List<Zone?>? Zones, string? Theme = null);
 
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "DesktopZones", "zones.json");
 
     /// <summary>Where the unreadable original was copied by the last <see cref="Load"/>, if any.</summary>
     public string? BackupPath { get; private set; }
+
+    /// <summary>The chosen look of the settings window; null means automatic.</summary>
+    public string? Theme { get; set; }
 
     public List<Zone> Load()
     {
@@ -38,6 +41,7 @@ internal sealed class ZoneStore(string path)
         {
         }
 
+        Theme = file?.Theme;
         var zones = file is { Version: CurrentVersion, Zones: { } all } ? all : null;
         var valid = zones?.OfType<Zone>().Where(z => z.IsValid()).ToList() ?? [];
         if (zones is null || valid.Count != zones.Count)
@@ -54,7 +58,7 @@ internal sealed class ZoneStore(string path)
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         // Write beside the target and swap, so a crash cannot leave a half-written file.
         var temp = path + ".tmp";
-        File.WriteAllText(temp, JsonSerializer.Serialize(new ZoneFile(CurrentVersion, [.. zones]), Options));
+        File.WriteAllText(temp, JsonSerializer.Serialize(new ZoneFile(CurrentVersion, [.. zones], Theme), Options));
         File.Move(temp, path, overwrite: true);
     }
 }

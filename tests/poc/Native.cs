@@ -31,6 +31,14 @@ public static class Poc
 
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
     public static int Pid(IntPtr h) { int p; GetWindowThreadProcessId(h, out p); return p; }
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr h, IntPtr dc, uint f);
+    // One window without what lies on top of it.
+    public static Bitmap Picture(IntPtr h)
+    {
+        RECT r; GetWindowRect(h, out r); var b = new Bitmap(r.R - r.L, r.B - r.T);
+        using (var g = Graphics.FromImage(b)) { IntPtr dc = g.GetHdc(); PrintWindow(h, dc, 2); g.ReleaseHdc(dc); }
+        return b;
+    }
     public static IntPtr Overlay() { return FindWindow(null, "Desktop Zones Overlay"); }
     public static string Class(IntPtr h) { var s = new StringBuilder(256); GetClassName(h, s, 256); return s.ToString(); }
     public static int IdleMs()

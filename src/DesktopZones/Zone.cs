@@ -12,12 +12,18 @@ internal sealed partial class Zone
     public const int MinFontSize = 8;
     public const int MaxFontSize = 48;
     public const int MaxLabelSize = 2000;
+    public const int MaxBorderTransparency = 90;
     private const int MaxCoordinate = 1000;
 
     public string Name { get; set; } = "";
     public string Color { get; set; } = "#00C8FF";
     public int Thickness { get; set; } = 4;
     public bool Rounded { get; set; }
+
+    // Percent: 0 is solid. The border may not disappear completely.
+    public int BorderTransparency { get; set; }
+    public int FillTransparency { get; set; } = 88;
+
     public IReadOnlyList<GridPoint> Corners { get; set; } = [];
 
     // The name label. Sizes are in 96-DPI units. A null color contrasts with the zone, a null size fits the text.
@@ -33,6 +39,7 @@ internal sealed partial class Zone
     public bool IsValid() =>
         Name is not null && Color is not null && IsValidColor(Color) &&
         Thickness is >= 1 and <= MaxThickness && Corners is not null && IsValidShape(Corners) &&
+        BorderTransparency is >= 0 and <= MaxBorderTransparency && FillTransparency is >= 0 and <= 100 &&
         IsValidFont(FontFamily) && FontSize is >= MinFontSize and <= MaxFontSize && (FontColor is null || IsValidColor(FontColor)) &&
         LabelWidth is null or (>= 1 and <= MaxLabelSize) && LabelHeight is null or (>= 1 and <= MaxLabelSize) &&
         LabelAt is null or { Column: >= -MaxCoordinate and <= MaxCoordinate, Row: >= -MaxCoordinate and <= MaxCoordinate };

@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -10,8 +9,6 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 {
     private const double HandleRadius = 7;
 
-    // Icon images start 14 units from a cell's side, so an arc this size still clears them.
-    private const double CornerRadius = 20;
     private DesktopGrid? _grid;
     private Zone? _selected;
     private bool _editing;
@@ -25,8 +22,6 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 
     /// <summary>One mouse drag. Move gets the mouse position and changes the selected zone.</summary>
     private sealed record Drag(Layout Before, Action<Point> Move);
-
-    private sealed record Label(FormattedText Text, LabelSpot Spot);
 
     /// <summary>The user finished dragging or removed a corner.</summary>
     public event Action? LayoutChanged;
@@ -82,61 +77,26 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 
         // Dims the desktop, and makes every pixel solid enough to receive the mouse.
         if (Editing)
-            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x50, 0, 0, 0)), null, new Rect(0, 0, ActualWidth * Scale, ActualHeight * Scale));
+            dc.DrawRectangle(new SolidColorBrush(Color.FromArgb(0x50, 0, 0, 0)), null, Screen);
 
         if (Grid is { } grid)
         {
             foreach (var zone in zones)
-                DrawZone(dc, zone, grid);
+                ZonePainter.Draw(dc, zone, ToPixels(zone.Corners, grid), AnchorOf(zone, grid), Scale, Screen);
             if (Editing && Selected is { } selected)
                 DrawHandles(dc, ToPixels(selected.Corners, grid), LabelOf(selected, grid));
         }
         dc.Pop();
     }
 
-    private void DrawZone(DrawingContext dc, Zone zone, DesktopGrid grid)
-    {
-        var color = ParseColor(zone.Color);
-        var fill = new SolidColorBrush(color) { Opacity = 0.125 };
-        dc.DrawGeometry(fill, new Pen(new SolidColorBrush(color), zone.Thickness), Outline(zone, grid));
+    private Rect Screen => new(0, 0, ActualWidth * Scale, ActualHeight * Scale);
 
-        if (LabelOf(zone, grid) is not { } label)
-            return;
-        var box = label.Spot.Box;
-        dc.PushTransform(new MatrixTransform(label.Spot.Transform));
-        dc.DrawRectangle(new SolidColorBrush(color), null, box);
-        dc.DrawText(label.Text, new Point(box.X + (box.Width - label.Text.Width) / 2, box.Y + (box.Height - label.Text.Height) / 2));
-        dc.Pop();
-    }
+    private ZonePainter.Label? LabelOf(Zone zone, DesktopGrid grid) =>
+        ZonePainter.LabelOf(zone, ToPixels(zone.Corners, grid), AnchorOf(zone, grid), Scale, Screen);
 
-    private Label? LabelOf(Zone zone, DesktopGrid grid)
-    {
-        if (string.IsNullOrWhiteSpace(zone.Name))
-            return null;
-
-        var color = ParseColor(zone.Color);
-        var ink = zone.FontColor is { } chosen ? new SolidColorBrush(ParseColor(chosen))
-            : color.R * 0.3 + color.G * 0.59 + color.B * 0.11 > 140 ? Brushes.Black : Brushes.White;
-        var padding = 8 * Scale;
-        var text = new FormattedText(zone.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
-            new Typeface(zone.FontFamily), zone.FontSize * Scale, ink, 1)
-        {
-            MaxTextWidth = Math.Max(1, zone.LabelWidth * Scale - padding ?? zone.FontSize * 18 * Scale),
-            MaxLineCount = 1,
-            Trimming = TextTrimming.CharacterEllipsis,
-        };
-        var size = new Size(Math.Ceiling(zone.LabelWidth * Scale ?? text.Width + padding),
-            Math.Ceiling(Math.Max(text.Height, zone.LabelHeight * Scale ?? 0)));
-
-        var points = ToPixels(zone.Corners, grid);
-        var anchor = zone.LabelAt is { } at
-            ? new Point(grid.Left + at.Column * grid.CellWidth, grid.Top + at.Row * grid.CellHeight)
-            : ZoneOutline.DefaultAnchor(points);
-        var gap = zone.Thickness / 2.0;
-        return new Label(text, ZoneOutline.PlaceLabel(points, anchor, size, gap, zone.Rounded ? CornerRadius * Scale : -gap,
-            new Rect(0, 0, ActualWidth * Scale, ActualHeight * Scale)));
-    }
-    private void DrawHandles(DrawingContext dc, Point[] points, Label? label)
+    private static Point? AnchorOf(Zone zone, DesktopGrid grid) => zone.LabelAt is { } at
+        ? new Point(grid.Left + at.Column * grid.CellWidth, grid.Top + at.Row * grid.CellHeight) : null;
+    private void DrawHandles(DrawingContext dc, Point[] points, ZonePainter.Label? label)
     {
         var pen = new Pen(Brushes.Black, Scale);
         for (var i = 0; i < points.Length; i++)
@@ -196,7 +156,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
             var grabbed = LabelOf(named, grid)!.Spot.Anchor;
             BeginDrag(p => MoveLabel(named, grid, grabbed + (p - mouse)));
         }
-        else if (front.Find(z => Outline(z, grid).FillContains(mouse)) is { } hit)
+        else if (front.Find(z => ZonePainter.Outline(z, ToPixels(z.Corners, grid), Scale).FillContains(mouse)) is { } hit)
         {
             Selected = hit;
             var start = Layout.Of(hit);
@@ -312,12 +272,8 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
     private static Point[] ToPixels(IReadOnlyList<GridPoint> corners, DesktopGrid grid) =>
         [.. corners.Select(c => { var (x, y) = grid.ToPixels(c); return new Point(x, y); })];
 
-    private Geometry Outline(Zone zone, DesktopGrid grid) =>
-        ZoneOutline.Build(ToPixels(zone.Corners, grid), zone.Rounded ? CornerRadius * Scale : 0);
-
     private static LabelPoint ToGrid(Point p, DesktopGrid grid) =>
         new((p.X - grid.Left) / grid.CellWidth, (p.Y - grid.Top) / grid.CellHeight);
 
-    private static Color ParseColor(string color) => (Color)ColorConverter.ConvertFromString(color);
     protected override void OnDpiChanged(DpiScale oldDpi, DpiScale newDpi) => InvalidateVisual();
 }
