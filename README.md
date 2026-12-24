@@ -10,8 +10,10 @@ DeskCells draws named, colored zones around the icons on your Windows 11 desktop
 
 *Illustrative preview*
 
+**[Download DeskCells for Windows 11 (x64)](https://github.com/Marrong234/DeskCells/releases/latest/download/DeskCells-win-x64.zip)** · [All releases](https://github.com/Marrong234/DeskCells/releases)
+
 > [!NOTE]
-> DeskCells is in early development. There is no release yet, so you need to build it from source.
+> DeskCells is in early development, so expect some rough edges.
 
 ## Features
 
@@ -30,13 +32,14 @@ DeskCells only draws zones. It does not move or sort your icons.
 
 ## Getting started
 
-You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.400 or later).
+You need 64-bit (x64) Windows 11. You do not need to install .NET.
 
-```
-git clone https://github.com/Marrong234/DeskCells.git
-cd DeskCells
-dotnet run --project src/DeskCells
-```
+1. [Download the ZIP file](https://github.com/Marrong234/DeskCells/releases/latest/download/DeskCells-win-x64.zip) and extract it to a folder you want to keep it in.
+2. Run `DeskCells.exe`.
+
+The app is not code-signed, so Windows may show a SmartScreen warning the first time you run it.
+
+### Creating a zone
 
 1. Select **New zone** in the settings window.
 2. Select **Edit shape and label**, then shape the zone on the desktop.
@@ -44,11 +47,7 @@ dotnet run --project src/DeskCells
 
 Changes are saved automatically. Closing the settings window leaves your zones on the desktop; start DeskCells again to reopen it. To stop the app, select **Quit and hide zones**.
 
-To start with only the zones showing, use:
-
-```
-dotnet run --project src/DeskCells -- --background
-```
+To start with only the zones showing, run `DeskCells.exe --background`.
 
 ### Editing a zone
 
@@ -78,9 +77,13 @@ Zones are stored on your PC in `%LOCALAPPDATA%\DeskCells\zones.json`. If part of
 
 ## Development
 
+You need the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.400 or later).
+
 ```
-dotnet build
+git clone https://github.com/Marrong234/DeskCells.git
+cd DeskCells
 dotnet test
+dotnet run --project src/DeskCells
 ```
 
 Built with C# and WPF. The [design plan](docs/poc-plan.md) and [test results](docs/poc-results.md) are in Korean.
