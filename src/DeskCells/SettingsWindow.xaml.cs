@@ -15,7 +15,7 @@ namespace DeskCells;
 /// <summary>Edits the zones. Every change is saved without asking and can be undone.</summary>
 public partial class SettingsWindow : Window
 {
-    private const double MinPartsHeight = 466;
+    private const double MinPartsHeight = 506;
     private const double HintHeight = 90; // With its margins.
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(5);
@@ -27,6 +27,7 @@ public partial class SettingsWindow : Window
     private bool _loading = true; // While controls are filled in, so that does not count as an edit.
     private bool _editing;
     private bool _closed;
+    private double _grown; // By how much the window became higher for the hint.
 
     /// <summary>Copies of all zones, and which one was selected.</summary>
     private sealed record State(IReadOnlyList<Zone> Zones, int Selected);
@@ -42,6 +43,7 @@ public partial class SettingsWindow : Window
 
         AutostartBox.IsChecked = Autostart.Enabled;
         FontBox.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Order().ToList();
+        StyleBox.ItemsSource = BorderStyle.All.Select(s => s.Name).ToList();
         FontSizeBox.ItemsSource = Enumerable.Range(Zone.MinFontSize, Zone.MaxFontSize - Zone.MinFontSize + 1).ToList();
         ThemeBox.ItemsSource = SettingsTheme.All
             .Select(t => KeyValuePair.Create(t.Name, t.Name switch { "Dock" => "Dock (light)", "Orbit" => "Orbit (dark)", var name => name }))
@@ -151,6 +153,7 @@ public partial class SettingsWindow : Window
         _loading = true;
         var zone = Current ?? new Zone();
         NameBox.Text = zone.Name;
+        StyleBox.SelectedItem = BorderStyle.Find(zone.Style).Name;
         ZoneColor.Color = Current?.Color;
         ThicknessSlider.Value = zone.Thickness;
         BorderTransparencySlider.Value = zone.BorderTransparency;
@@ -288,6 +291,9 @@ public partial class SettingsWindow : Window
 
     private void Corners_Changed(object sender, RoutedEventArgs e) => Edit(zone => zone.Rounded = RoundBox.IsChecked == true);
 
+    private void StyleBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
+        zone.Style = StyleBox.SelectedItem as string ?? zone.Style);
+
     private void FontBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
         zone.FontFamily = FontBox.SelectedItem as string ?? zone.FontFamily);
 
@@ -419,7 +425,10 @@ public partial class SettingsWindow : Window
         _overlay.SetEditing(editing);
         EditButton.Content = editing ? "Done editing" : "Edit shape and label";
         ShapeKeys.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
-        Height += editing ? HintHeight : -HintHeight;
+        // On a small screen only as far as there is room; the rest scrolls.
+        if (editing)
+            _grown = Math.Clamp(SystemParameters.WorkArea.Bottom - Top - Height, 0, HintHeight);
+        Height += editing ? _grown : -_grown;
         FitParts();
         Topmost = editing;
         if (!editing)

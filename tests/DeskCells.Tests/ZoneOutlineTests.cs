@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Media;
 
 namespace DeskCells.Tests;
 
@@ -8,7 +9,7 @@ public class ZoneOutlineTests
     private static readonly Point[] Box = [new(100, 100), new(500, 100), new(500, 400), new(100, 400)];
 
     private static LabelSpot Place(Point[] points, Point anchor, double width = 80, double inset = -2) =>
-        ZoneOutline.PlaceLabel(points, anchor, new Size(width, 20), 2, inset, Screen);
+        ZoneOutline.PlaceLabel(points, anchor, new Size(width, 20), 2, 2, inset, Screen);
 
     [Theory]
     [InlineData(300, 90, 260, 100, 1, 0, 0, -1)]    // top: above the line
@@ -67,6 +68,76 @@ public class ZoneOutlineTests
         Assert.True(left.Contains(new(90, 250)));
         Assert.False(left.Contains(new(110, 250)));
         Assert.Equal(new Point(78, 210), left.Handle);
+    }
+
+    [Fact]
+    public void InsideLabelUsesItsOwnGap()
+    {
+        Point[] atTop = [new(100, 0), new(500, 0), new(500, 400), new(100, 400)];
+        Assert.Equal(9, ZoneOutline.PlaceLabel(atTop, new(300, 0), new Size(80, 20), -5, 9, 0, Screen).Gap);
+        Assert.Equal(-5, ZoneOutline.PlaceLabel(atTop, new(300, 400), new Size(80, 20), -5, 9, 0, Screen).Gap);
+    }
+
+    [Fact]
+    public void InsetKeepsTheSameDistanceFromEveryEdge()
+    {
+        Point[] shape = [new(0, 0), new(200, 0), new(200, 200), new(100, 200), new(100, 100), new(0, 100)];
+        Point[] want = [new(10, 10), new(190, 10), new(190, 190), new(110, 190), new(110, 90), new(10, 90)];
+        Assert.Equal(want, ZoneOutline.Inset(shape, 10));
+        Assert.Equal(want.Reverse(), ZoneOutline.Inset([.. shape.Reverse()], 10));
+    }
+
+    [Fact]
+    public void InsetShrinksLessInANarrowShape()
+    {
+        Point[] narrow = [new(0, 0), new(12, 0), new(12, 100), new(0, 100)];
+        Assert.Equal(new Point(5, 5), ZoneOutline.Inset(narrow, 10)[0]);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(20)]
+    public void DecoratedLinesStayInsideTheZone(double radius)
+    {
+        Point[] shape = [new(0, 0), new(76, 0), new(76, 300), new(228, 300), new(228, 400), new(0, 400)];
+        foreach (var scale in new[] { 1, 1.25, 1.5 })
+        {
+            foreach (var style in BorderStyle.All.Where(s => s.Name != BorderStyle.Default))
+            {
+                for (var thickness = 1; thickness <= Zone.MaxThickness; thickness++)
+                {
+                    var drawing = new DrawingVisual();
+                    using (var dc = drawing.RenderOpen())
+                        ZonePainter.DrawBorder(dc, style, Brushes.Red, thickness, shape, radius, scale);
+                    var bounds = drawing.ContentBounds;
+                    Assert.True(new Rect(-1, -1, 230, 402).Contains(bounds), $"{style.Name} {thickness} {scale}: {bounds}");
+                    Assert.True(bounds is { Width: > 180, Height: > 350 }, $"{style.Name} {thickness} {scale}: {bounds}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void DashesAndBracketsCoverCornersButNotEverything()
+    {
+        var pen = new Pen(Brushes.Red, 2);
+        foreach (var line in new[] { new OutlinePath(Box, 0).Dashes(10, 7), new OutlinePath(Box, 0).Brackets(14) })
+        {
+            Assert.All(Box, corner => Assert.True(line.StrokeContains(pen, corner)));
+            Assert.True(line.StrokeContains(pen, new(105, 100)));
+            Assert.Contains(Enumerable.Range(100, 400), x => !line.StrokeContains(pen, new(x, 100)));
+        }
+    }
+
+    [Fact]
+    public void RoundedPathFollowsTheDrawnOutline()
+    {
+        Point[] shape = [new(0, 0), new(200, 0), new(200, 200), new(100, 200), new(100, 100), new(0, 100)];
+        var outline = ZoneOutline.Build(shape, 20);
+        var dashes = PathGeometry.CreateFromGeometry(new OutlinePath(shape, 20).Dashes(10, 7));
+        var points = dashes.Figures.SelectMany(f => f.Segments.SelectMany(s => s is PolyLineSegment many ? many.Points : [((LineSegment)s).Point]).Append(f.StartPoint)).ToList();
+        Assert.True(points.Count > 60, $"{points.Count}");
+        Assert.All(points, p => Assert.True(outline.StrokeContains(new Pen(Brushes.Red, 0.6), p, 0.01, ToleranceType.Absolute), $"{p}"));
     }
 
     [Fact]

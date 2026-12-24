@@ -20,6 +20,9 @@ internal sealed partial class Zone
     public int Thickness { get; set; } = 4;
     public bool Rounded { get; set; }
 
+    /// <summary>The name of a <see cref="BorderStyle"/>.</summary>
+    public string Style { get; set; } = BorderStyle.Default;
+
     // Percent: 0 is solid. The border may not disappear completely.
     public int BorderTransparency { get; set; }
     public int FillTransparency { get; set; } = 88;
@@ -53,7 +56,7 @@ internal sealed partial class Zone
     }
 
     public bool IsValid() =>
-        Name is not null && Color is not null && IsValidColor(Color) &&
+        Name is not null && Style is not null && Color is not null && IsValidColor(Color) &&
         Thickness is >= 1 and <= MaxThickness && Corners is not null && IsValidShape(Corners) &&
         BorderTransparency is >= 0 and <= MaxBorderTransparency && FillTransparency is >= 0 and <= 100 &&
         IsValidFont(FontFamily) && FontSize is >= MinFontSize and <= MaxFontSize && (FontColor is null || IsValidColor(FontColor)) &&

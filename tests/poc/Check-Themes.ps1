@@ -15,7 +15,7 @@ function Pick($id, $text) {
     (Pattern $item 'SelectionItem').Select(); (Pattern $box 'ExpandCollapse').Collapse(); Start-Sleep -Milliseconds 500
 }
 function Theme { (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).theme }
-$want = [ordered]@{ Dock = '784x574 F3F6FC'; Orbit = '784x574 101720'; Paper = '784x574 F7F3EB'; Grove = '784x574 EDF5F1'; Iris = '784x574 F4F1FE' }
+$want = [ordered]@{ Dock = '784x614 F3F6FC'; Orbit = '784x614 101720'; Paper = '784x614 F7F3EB'; Grove = '784x614 EDF5F1'; Iris = '784x614 F4F1FE' }
 try {
     $h = $app.MainWindowHandle; $dark = (Get-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize).AppsUseLightTheme -eq 0
     function Look { $b = [Poc]::Picture($h); "$($b.Width)x$($b.Height) " + $b.GetPixel(10, 100).Name.Substring(2).ToUpper(); if ($args[0] -and $Shots) { $b.Save("$Shots\$($args[0]).png") }; $b.Dispose() }
@@ -23,9 +23,10 @@ try {
     foreach ($name in $want.Keys) {
         Pick 'ThemeBox' $name; $s = Look $name
         Check "$name shown and saved" ($s -eq $want[$name] -and (Theme) -eq $name) $s
-        $all = foreach ($id in 'ZoneList', 'AddButton', 'DuplicateButton', 'DeleteButton', 'UndoButton', 'RedoButton', 'NameBox', 'ColorBox', 'ThicknessSlider', 'BorderTransparencySlider', 'FillTransparencySlider', 'RoundBox', 'FontBox', 'FontSizeBox', 'LabelColor', 'ResetLabelButton', 'EditButton', 'AutostartBox', 'ThemeBox', 'ExitButton', 'MinimizeButton', 'MaximizeButton', 'CloseButton') { if ((Find $id).Current.IsOffscreen) { $id } }
+        $all = foreach ($id in 'ZoneList', 'AddButton', 'DuplicateButton', 'DeleteButton', 'UndoButton', 'RedoButton', 'NameBox', 'StyleBox', 'ColorBox', 'ThicknessSlider', 'BorderTransparencySlider', 'FillTransparencySlider', 'RoundBox', 'FontBox', 'FontSizeBox', 'LabelColor', 'ResetLabelButton', 'EditButton', 'AutostartBox', 'ThemeBox', 'ExitButton', 'MinimizeButton', 'MaximizeButton', 'CloseButton') { if ((Find $id).Current.IsOffscreen) { $id } }
         Check "$name shows every control" (-not $all) "$all"
     }
+    foreach ($name in 'Minimal', 'Dashed', 'Zigzag', 'Neon') { Pick 'StyleBox' $name; $s = (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones[0].style; Check "border style $name saved" ($s -eq $name) $s }
     foreach ($e in (Find 'ZoneList').FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -eq 'Zone 2') { (Pattern $e 'SelectionItem').Select() } }
     Start-Sleep -Milliseconds 300
     Check 'choosing another zone fills in its values' ((Pattern (Find 'NameBox') 'Value').Current.Value -eq 'Zone 2' -and (Pattern (Find 'ColorBox') 'Value').Current.Value -eq '#00BDA2') ''
@@ -37,12 +38,12 @@ try {
     Check 'larger window: both columns grow, footer stays at the bottom' ($s -like '1300x900*' -and (Box 'ThicknessSlider').Width -gt $shape + 200 -and (Box 'EditButton').Width -gt $edit + 80 -and 960 - (Box 'ExitButton').Bottom -lt 30) $s
     $move.Resize(300, 300); Start-Sleep -Milliseconds 400; $s = Look 'small'
     Check 'stops at the minimum size' ($s -like '620x400*' -and -not (Find 'ExitButton').Current.IsOffscreen) $s
-    $move.Resize(620, 574); Start-Sleep -Milliseconds 400; [void](Look 'compact')
-    Check 'everything visible at 620x574' (-not (Find 'EditButton').Current.IsOffscreen -and -not (Find 'RoundBox').Current.IsOffscreen -and (Box 'LabelColor').Bottom -lt (Box 'EditButton').Bottom) ''
+    $move.Resize(620, 614); Start-Sleep -Milliseconds 400; [void](Look 'compact')
+    Check 'everything visible at 620x614' (-not (Find 'EditButton').Current.IsOffscreen -and -not (Find 'RoundBox').Current.IsOffscreen -and (Box 'LabelColor').Bottom -lt (Box 'EditButton').Bottom) ''
     (Pattern (Find 'MaximizeButton') 'Invoke').Invoke(); Start-Sleep -Milliseconds 700; $c = Box 'CloseButton'; $x = Box 'ExitButton'; [void](Look 'maximized')
     Check 'maximize fills the screen without cutting anything off' ($state.Current.WindowVisualState -eq 'Maximized' -and $c.Right -eq $wa.Right -and $c.Top -eq $wa.Top -and $x.Bottom -lt $wa.Bottom -and (Find 'MaximizeButton').Current.Name -eq 'Restore') "close=$c work=$wa"
     (Pattern (Find 'MaximizeButton') 'Invoke').Invoke(); Start-Sleep -Milliseconds 700
-    Check 'restore returns to the earlier size' ($state.Current.WindowVisualState -eq 'Normal' -and (Look) -like '620x574*') (Look)
+    Check 'restore returns to the earlier size' ($state.Current.WindowVisualState -eq 'Normal' -and (Look) -like '620x614*') (Look)
     (Pattern (Find 'MinimizeButton') 'Invoke').Invoke(); Start-Sleep -Milliseconds 500; Check 'minimize' ([Poc]::IsIconic($h)) ''
 
     Stop-Process -Id $app.Id -Force; Start-Sleep -Milliseconds 500

@@ -86,6 +86,14 @@ try {
     Check 'more colors opens the Windows dialog; cancel keeps the color' ($open -and -not (Dialog) -and (Zone).color -eq '#7030A0') (Zone).color
     Shot 'final'
 
+    (Pattern 'StyleBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 400; Shot 'styles'
+    [Windows.Forms.SendKeys]::SendWait('{END}{ENTER}'); Start-Sleep -Milliseconds 400; Shot 'neon'
+    # The border has moved off the grid line into the zone; the glow is what is left near it.
+    $far = [Poc]::Pixel(607, 420); $near = [Poc]::Pixel(615, 420)
+    Check 'neon: saved, and drawn inside the grid line' ((Zone).style -eq 'Neon' -and $far -ne 'FF7030A0' -and $near -ne $far) "$far $near"
+    (Pattern 'StyleBox' 'ExpandCollapse').Expand(); Start-Sleep -Milliseconds 300; [Windows.Forms.SendKeys]::SendWait('{HOME}{ENTER}'); Start-Sleep -Milliseconds 300
+    Check 'solid again' ((Zone).style -eq 'Solid' -and [Poc]::Pixel(607, 420) -eq 'FF7030A0') ([Poc]::Pixel(607, 420))
+
     $before = Get-Content $data -Raw -Encoding UTF8
     Stop-Process -Id $app.Id -Force; Start-Sleep -Milliseconds 500
     & "$PSScriptRoot\Start-App.ps1" -KeepData; $app = Get-Process DeskCells; Start-Sleep 1

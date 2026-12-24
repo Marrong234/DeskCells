@@ -38,6 +38,59 @@ internal static class ZoneOutline
         return [.. points.Where((p, i) => Math.Abs(Vector.CrossProduct(p - points[(i + n - 1) % n], points[(i + 1) % n] - p)) > 1e-6)];
     }
 
+    /// <summary>One corner of the outline. Back and Ahead are directions along its edges; Cut is how much of each the arc replaces.</summary>
+    public readonly record struct RoundCorner(Point Corner, Vector Back, Vector Ahead, double Cut, double Radius)
+    {
+        public Point From => Corner + Back * Cut;
+        public Point To => Corner + Ahead * Cut;
+    }
+
+    public static RoundCorner Round(Point[] points, int i, double radius)
+    {
+        var n = points.Length;
+        Vector back = points[(i + n - 1) % n] - points[i], ahead = points[(i + 1) % n] - points[i];
+        // The arc may use at most half of each edge.
+        var tan = Math.Tan(Math.Abs(Vector.AngleBetween(back, ahead)) * Math.PI / 360);
+        var cut = Math.Min(radius / tan, Math.Min(back.Length, ahead.Length) / 2);
+        back.Normalize();
+        ahead.Normalize();
+        return new(points[i], back, ahead, cut, cut * tan);
+    }
+
+    /// <summary>Moves every edge inwards by the same distance, or less if the shape is too narrow for that.</summary>
+    public static Point[] Inset(Point[] points, double distance)
+    {
+        points = Simplify(points);
+        for (; distance > 0.5; distance /= 2)
+        {
+            var moved = MoveEdges(points, distance);
+            // An edge that turned around means that the sides have met.
+            if (Enumerable.Range(0, points.Length).All(i => (Next(points, i) - points[i]) * (Next(moved, i) - moved[i]) > 0))
+                return moved;
+        }
+
+        return points;
+    }
+
+    private static Point Next(Point[] points, int i) => points[(i + 1) % points.Length];
+
+    private static Point[] MoveEdges(Point[] points, double distance)
+    {
+        var n = points.Length;
+        var inward = IsClockwise(points) ? 1 : -1;
+        return [.. points.Select((p, i) =>
+        {
+            Vector before = p - points[(i + n - 1) % n], after = Next(points, i) - p;
+            before.Normalize();
+            after.Normalize();
+            Vector a = new Vector(-before.Y, before.X) * inward, b = new Vector(-after.Y, after.X) * inward;
+            return p + (a + b) * (distance / Math.Max(0.1, 1 + a * b)); // Where the moved edges meet, unless that is far away.
+        })];
+    }
+
+    private static bool IsClockwise(Point[] points) =>
+        Enumerable.Range(0, points.Length).Sum(i => Vector.CrossProduct((Vector)points[i], (Vector)Next(points, i))) > 0;
+
     public static Geometry Build(Point[] points, double radius)
     {
         points = Simplify(points);
@@ -46,22 +99,14 @@ internal static class ZoneOutline
         using var g = geometry.Open();
         for (var i = 0; i < n; i++)
         {
-            Point corner = points[i];
-            Vector back = points[(i + n - 1) % n] - corner, ahead = points[(i + 1) % n] - corner;
-            // The arc starts this far from the corner, and may use at most half of each edge.
-            var tan = Math.Tan(Math.Abs(Vector.AngleBetween(back, ahead)) * Math.PI / 360);
-            var cut = Math.Min(radius / tan, Math.Min(back.Length, ahead.Length) / 2);
-            var turn = Vector.CrossProduct(back, ahead) < 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
-            back.Normalize();
-            ahead.Normalize();
-
-            var from = corner + back * cut;
+            var round = Round(points, i, radius);
+            var turn = Vector.CrossProduct(round.Back, round.Ahead) < 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
             if (i == 0)
-                g.BeginFigure(from, isFilled: true, isClosed: true);
+                g.BeginFigure(round.From, isFilled: true, isClosed: true);
             else
-                g.LineTo(from, isStroked: true, isSmoothJoin: false);
-            if (cut > 0)
-                g.ArcTo(corner + ahead * cut, new Size(cut * tan, cut * tan), 0, false, turn, isStroked: true, isSmoothJoin: true);
+                g.LineTo(round.From, isStroked: true, isSmoothJoin: false);
+            if (round.Cut > 0)
+                g.ArcTo(round.To, new Size(round.Radius, round.Radius), 0, false, turn, isStroked: true, isSmoothJoin: true);
         }
 
         return geometry;
@@ -72,13 +117,13 @@ internal static class ZoneOutline
 
     /// <summary>
     /// Puts a label on the line nearest to the anchor, outside the zone, or inside where the screen ends.
-    /// Gap is the distance from the line's center; inset keeps the label off the corners (negative: may stick out).
+    /// Gap is the distance from the grid line, insideGap the one for a label that has to go inside; inset keeps the label off the corners (negative: may stick out).
     /// </summary>
-    public static LabelSpot PlaceLabel(Point[] points, Point anchor, Size size, double gap, double inset, Rect screen)
+    public static LabelSpot PlaceLabel(Point[] points, Point anchor, Size size, double gap, double insideGap, double inset, Rect screen)
     {
         points = Simplify(points);
         var n = points.Length;
-        var clockwise = Enumerable.Range(0, n).Sum(i => Vector.CrossProduct((Vector)points[i], (Vector)points[(i + 1) % n])) > 0;
+        var clockwise = IsClockwise(points);
 
         // At a corner both lines are equally near; prefer the flatter one, which is easier to read.
         var (a, b) = Enumerable.Range(0, n).Select(i => (A: points[i], B: points[(i + 1) % n]))
@@ -97,7 +142,7 @@ internal static class ZoneOutline
         var room = length - 2 * inset - size.Width;
         var start = room <= 0 ? (length - size.Width) / 2 : Math.Clamp((anchor - a) * along - size.Width / 2, inset, inset + room);
         var spot = new LabelSpot(a + along * start, along, outward, size.Width, size.Height, gap);
-        return screen.Contains(spot.Anchor + outward * (gap + size.Height)) ? spot : spot with { Out = -outward };
+        return screen.Contains(spot.Anchor + outward * (gap + size.Height)) ? spot : spot with { Out = -outward, Gap = insideGap };
     }
 
     private static double Distance(Point p, Point a, Point b)
