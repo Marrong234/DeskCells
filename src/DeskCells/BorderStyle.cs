@@ -20,6 +20,11 @@ internal abstract class BorderStyle(string name)
         new SummerStyle(),
         new AutumnStyle(),
         new WinterStyle(),
+        new ArtDecoStyle(),
+        new CircuitStyle(),
+        new ContourStyle(),
+        new MemphisStyle(),
+        new FretStyle(),
     ];
 
     /// <summary>Also saved with the zone, so it must not change.</summary>
@@ -36,6 +41,9 @@ internal abstract class BorderStyle(string name)
 
     /// <summary>From the middle of the border to where the label begins.</summary>
     public virtual double LabelEdge(double thickness, double scale) => thickness / 2;
+
+    /// <summary>How far from the grid corner the label begins: at the outer edge of the border, or after what is drawn there.</summary>
+    public virtual double CornerSize(double thickness, double scale) => Inset(thickness, scale) - LabelEdge(thickness, scale);
 
     /// <summary>False if round corners would make no difference.</summary>
     public virtual bool CanRound => true;

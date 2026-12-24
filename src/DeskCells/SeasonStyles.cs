@@ -169,15 +169,16 @@ internal sealed class WinterStyle() : SeasonStyle("Winter")
         using (var g = snow.Open())
         {
             g.BeginFigure(side.At(-size, -size), isFilled: true, isClosed: true);
-            g.QuadraticBezierTo(side.At(-size, 4 * size), side.At(width / 2, 4 * size), false, true);
+            g.QuadraticBezierTo(side.At(-size, 4 * size), side.At(width / 2, 4 * size), true, true);
             for (var i = 1; i < waves; i++)
-                g.QuadraticBezierTo(side.At(width * i, (i % 2 == 0 ? 5 : 3) * size), side.At(width * (i + 0.5), 4 * size), false, true);
-            g.QuadraticBezierTo(side.At(side.Length + size, 4 * size), side.At(side.Length + size, -size), false, true);
+                g.QuadraticBezierTo(side.At(width * i, (i % 2 == 0 ? 5 : 3) * size), side.At(width * (i + 0.5), 4 * size), true, true);
+            g.QuadraticBezierTo(side.At(side.Length + size, 4 * size), side.At(side.Length + size, -size), true, true);
             for (var i = waves - 1; i >= 0; i--) // Drips of different length.
-                g.QuadraticBezierTo(side.At(width * (i + 0.5), -(2 + 6 * random.NextDouble()) * size), side.At(i == 0 ? -size : width * i, -size), false, true);
+                g.QuadraticBezierTo(side.At(width * (i + 0.5), -(2 + 6 * random.NextDouble()) * size), side.At(i == 0 ? -size : width * i, -size), true, true);
         }
 
         art.Fill(snow, System.Windows.Media.Colors.White);
+        art.Stroke(snow, BorderArt.Mix(System.Windows.Media.Colors.White, art.Color, 0.5), Math.Max(1, 0.8 * size), round: true); // For light backgrounds.
     }
 
     private static void Icicles(BorderArt art, BorderArt.Side side, double size, Random random)

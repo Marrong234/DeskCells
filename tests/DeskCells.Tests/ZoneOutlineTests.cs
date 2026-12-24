@@ -117,6 +117,17 @@ public class ZoneOutlineTests
         }
     }
 
+    [Theory]
+    [InlineData("Solid", -2)] // Level with the outer edge of the border.
+    [InlineData("Cyber", 18.6)] // After the cut corner.
+    public void LabelBeginsWhereTheTopLineDoes(string style, double from)
+    {
+        var zone = new Zone { Name = "A", Style = style, Thickness = 4 };
+        Point[] shape = [new(0, 0), new(300, 0), new(300, 200), new(0, 200)];
+        var x = ZonePainter.LabelOf(zone, shape, null, 1, new Rect(-100, -100, 1000, 1000))!.Spot.Start.X;
+        Assert.Equal(from, x, 6);
+    }
+
     [Fact]
     public void EveryStyleDrawsSmallAndSlantedZones()
     {

@@ -16,6 +16,8 @@ internal sealed class OutlinePath
     private readonly double[] _arcs;    // The length of each corner's arc.
     private double _length; // Of all pieces so far; complete after the constructor.
 
+    public double Length => _length;
+
     public OutlinePath(Point[] points, double radius)
     {
         points = ZoneOutline.Simplify(points);
@@ -77,6 +79,31 @@ internal sealed class OutlinePath
         }
 
         return Draw([points], close: true);
+    }
+
+    /// <summary>A closed, smooth line beside the outline. The swing gets the part of the outline walked so far, from 0 to 1.</summary>
+    public Geometry Wave(Func<double, double> swing)
+    {
+        var points = new List<Point>();
+        foreach (var piece in _pieces)
+        {
+            var steps = Math.Max(1, (int)Math.Round(piece.Length / 5));
+            for (var i = 0; i < steps; i++)
+            {
+                var part = (i + 0.5) / steps;
+                var (point, side) = piece.At(part);
+                points.Add(point + side * swing((piece.Start + piece.Length * part) / _length));
+            }
+        }
+
+        // Curves from middle to middle, pulled towards the points.
+        Point Middle(int i) => points[i] + (points[(i + 1) % points.Count] - points[i]) / 2;
+        var geometry = new StreamGeometry();
+        using var g = geometry.Open();
+        g.BeginFigure(Middle(points.Count - 1), isFilled: true, isClosed: true);
+        for (var i = 0; i < points.Count; i++)
+            g.QuadraticBezierTo(points[i], Middle(i), true, true);
+        return geometry;
     }
 
     /// <summary>Dashes that are stretched a little so that every corner lies in the middle of one.</summary>

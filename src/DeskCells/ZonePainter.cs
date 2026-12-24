@@ -93,6 +93,6 @@ internal static class ZonePainter
         var style = BorderStyle.Find(zone.Style);
         double inset = style.Inset(zone.Thickness, scale), edge = style.LabelEdge(zone.Thickness, scale);
         return new Label(text, ZoneOutline.PlaceLabel(points, anchor ?? ZoneOutline.DefaultAnchor(points), size, edge - inset, edge + inset,
-            zone.Rounded ? CornerRadius * scale : inset - edge, screen));
+            Math.Max(style.CornerSize(zone.Thickness, scale), zone.Rounded && style.CanRound ? CornerRadius * scale : double.MinValue), screen));
     }
 }

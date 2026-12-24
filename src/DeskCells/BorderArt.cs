@@ -23,7 +23,7 @@ internal sealed class BorderArt
 
     public BorderArt(DrawingContext dc, BorderStyle style, Color color, double thickness, Point[] points, double radius, double scale)
     {
-        (Dc, Color, Thickness, Scale, Radius) = (dc, color, thickness, scale, style.CanRound ? radius : 0);
+        (Dc, Style, Color, Thickness, Scale, Radius) = (dc, style, color, thickness, scale, style.CanRound ? radius : 0);
         _grid = ZoneOutline.IsClockwise(points) ? points : [.. points.Reverse()];
         Points = ZoneOutline.Inset(_grid, style.Inset(thickness, scale));
         Area = ZoneOutline.Build(Points, Radius);
@@ -48,6 +48,7 @@ internal sealed class BorderArt
     }
 
     public DrawingContext Dc { get; }
+    public BorderStyle Style { get; }
     public Color Color { get; }
     public double Thickness { get; }
     public double Scale { get; }

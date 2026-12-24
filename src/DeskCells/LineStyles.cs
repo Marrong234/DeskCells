@@ -132,8 +132,12 @@ internal sealed class CyberStyle() : BorderStyle("Cyber")
 {
     public override double Inset(double thickness, double scale) => thickness * 0.9 + scale;
 
+    public override double CornerSize(double thickness, double scale) => Inset(thickness, scale) + CutSize * scale;
+
+    private const int CutSize = 14;
+
     private static double Cut(BorderArt art, BorderArt.Corner corner) =>
-        corner.IsDecorated || (corner.IsConvex && art.Radius > 0) ? Math.Min(14 * art.Scale, corner.Room * 0.35) : 0;
+        corner.IsDecorated || (corner.IsConvex && art.Radius > 0) ? Math.Min(CutSize * art.Scale, corner.Room * 0.35) : 0;
 
     public override Geometry Area(BorderArt art) => BorderArt.Lines(true, [.. art.Corners.SelectMany(c =>
     {
