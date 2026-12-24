@@ -1,2 +1,78 @@
-# desktop-zones
+<img src="assets/deskcells.svg" width="72" alt="DeskCells logo">
+
+# DeskCells
+
 A lightweight Windows desktop organizer with customizable zones.
+
+DeskCells draws named, colored zones around the icons on your Windows 11 desktop. Zones snap to the real icon grid and can be any polygon, not just a rectangle. Clicks pass straight through them, so the desktop works as usual.
+
+> [!NOTE]
+> DeskCells is in early development. There is no release yet, so you need to build it from source.
+
+## Features
+
+- **Free-form zones:** drag, add and remove corners to fit a zone around your icons.
+- **Follows the icon grid:** zones adjust when you change the icon size or display scale.
+- **Border styles:** Solid, Dashed, Neon, Journal, Cyber, four seasonal designs and more, with adjustable color, thickness, transparency and corners.
+- **Labels:** choose the font, size and colors, and drag the label along the border.
+- **Settings themes:** five themes, or Auto to follow the Windows light or dark mode.
+- **Undo and redo** for your changes, and optional start with Windows.
+
+DeskCells only draws zones. It does not move or sort your icons.
+
+## Getting started
+
+You need Windows 11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) (10.0.400 or later).
+
+```
+git clone https://github.com/Marrong234/DeskCells.git
+cd DeskCells
+dotnet run --project src/DeskCells
+```
+
+1. Select **New zone** in the settings window.
+2. Select **Edit shape and label**, then shape the zone on the desktop.
+3. Press <kbd>Esc</kbd> to finish.
+
+Changes are saved automatically. Closing the settings window leaves your zones on the desktop; start DeskCells again to reopen it. To stop the app, select **Quit and hide zones**.
+
+To start with only the zones showing, use:
+
+```
+dotnet run --project src/DeskCells -- --background
+```
+
+### Editing a zone
+
+| Action | Result |
+|---|---|
+| Drag a large dot | Move a corner |
+| Drag a small dot | Add a corner |
+| Right-click a large dot | Remove a corner |
+| Drag inside the zone | Move the whole zone |
+| Drag the label | Move the label |
+| Double-click the label | Rename the zone |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> / <kbd>Ctrl</kbd>+<kbd>Y</kbd> | Undo / redo |
+
+## Known limitations
+
+- Zones appear on the primary monitor only.
+- If Windows rearranges your icons, zones stay at their grid position and do not follow them.
+- Thick borders can overlap icons.
+
+## Your data
+
+Zones are stored on your PC in `%LOCALAPPDATA%\DeskCells\zones.json`. If part of the file cannot be read, DeskCells keeps a backup of the original next to it.
+
+## Development
+
+```
+dotnet build
+dotnet test
+```
+
+Built with C# and WPF. The [design plan](docs/poc-plan.md) and [test results](docs/poc-results.md) are in Korean.
+
+## License
+
+[MIT](LICENSE)
