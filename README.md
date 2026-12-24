@@ -41,9 +41,9 @@ The app is not code-signed, so Windows may show a SmartScreen warning the first 
 
 ### Creating a zone
 
-1. Select **New zone** in the settings window.
-2. Select **Edit shape and label**, then shape the zone on the desktop.
-3. Press <kbd>Esc</kbd> to finish.
+1. Select **New zone** in the settings window. Editing starts right away.
+2. Shape the zone on the desktop.
+3. Press <kbd>Esc</kbd> to finish. To change the zone later, select it and then **Edit shape and label**.
 
 Changes are saved automatically. Closing the settings window leaves your zones on the desktop; start DeskCells again to reopen it. To stop the app, select **Quit and hide zones**.
 
