@@ -6,6 +6,10 @@ A lightweight Windows desktop organizer with customizable zones.
 
 DeskCells draws named, colored zones around the icons on your Windows 11 desktop. Zones snap to the real icon grid and can be any polygon, not just a rectangle. Clicks pass straight through them, so the desktop works as usual.
 
+![Three zones named Work, Code and Media around desktop icons](docs/images/overview.png)
+
+*Illustrative preview*
+
 > [!NOTE]
 > DeskCells is in early development. There is no release yet, so you need to build it from source.
 
@@ -17,6 +21,10 @@ DeskCells draws named, colored zones around the icons on your Windows 11 desktop
 - **Labels:** choose the font, size and colors, and drag the label along the border.
 - **Settings themes:** five themes, or Auto to follow the Windows light or dark mode.
 - **Undo and redo** for your changes, and optional start with Windows.
+
+![Zones with the Solid, Dashed, Neon and Minimal border styles](docs/images/border-styles.png)
+
+*Illustrative preview of four border styles*
 
 DeskCells only draws zones. It does not move or sort your icons.
 
@@ -43,6 +51,10 @@ dotnet run --project src/DeskCells -- --background
 ```
 
 ### Editing a zone
+
+![An L-shaped zone being edited, with dots on its corners and edges](docs/images/editing.png)
+
+*Illustrative preview of editing a zone*
 
 | Action | Result |
 |---|---|
