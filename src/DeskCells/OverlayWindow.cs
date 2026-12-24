@@ -48,6 +48,7 @@ internal sealed class OverlayWindow : Window
 
         source.AddHook(WndProc);
         CoverPrimaryMonitor();
+        KeepAboveDesktop();
 
         // Win+D raises the desktop window above everything else, so follow it when the order changes.
         foreach (var id in new[] { PInvoke.EVENT_SYSTEM_FOREGROUND, PInvoke.EVENT_OBJECT_REORDER })
@@ -71,6 +72,10 @@ internal sealed class OverlayWindow : Window
                 // Keep the last known grid while the shell is unavailable.
                 if (await Task.Run(reader.TryRead) is { } grid)
                     Zones.Grid = grid;
+
+                // Neither may stay wrong if a call failed or something else moved the window.
+                CoverPrimaryMonitor();
+                KeepAboveDesktop();
             }
             while (await timer.WaitForNextTickAsync(_closed.Token));
         }
@@ -97,11 +102,18 @@ internal sealed class OverlayWindow : Window
         base.OnClosed(e);
     }
 
-    private void CoverPrimaryMonitor() =>
-        PInvoke.SetWindowPos(_hwnd, DesktopInsertAfter(), 0, 0,
-            PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSCREEN),
-            PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSCREEN),
-            SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE);
+    /// <summary>
+    /// Zones are drawn relative to this window, so it must lie exactly on the monitor. The Z order is left alone: the window
+    /// to insert after can vanish at any moment, above all during sign-in, and then the whole call fails.
+    /// </summary>
+    private void CoverPrimaryMonitor()
+    {
+        int width = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CXSCREEN), height = PInvoke.GetSystemMetrics(SYSTEM_METRICS_INDEX.SM_CYSCREEN);
+        if (PInvoke.GetWindowRect(_hwnd, out var now) && now is { left: 0, top: 0 } && now.right == width && now.bottom == height)
+            return;
+        PInvoke.SetWindowPos(_hwnd, HWND.Null, 0, 0, width, height,
+            SET_WINDOW_POS_FLAGS.SWP_NOACTIVATE | SET_WINDOW_POS_FLAGS.SWP_NOZORDER);
+    }
 
     private void KeepAboveDesktop()
     {
@@ -152,6 +164,7 @@ internal sealed class OverlayWindow : Window
         else if (msg == PInvoke.WM_DISPLAYCHANGE || (uint)msg == TaskbarCreated)
         {
             CoverPrimaryMonitor();
+            KeepAboveDesktop();
         }
 
         return 0;

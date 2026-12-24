@@ -1,6 +1,7 @@
 GetWindowLong
 SetWindowLong
 SetWindowPos
+GetWindowRect
 GetSystemMetrics
 RegisterWindowMessage
 WINDOWPOS
