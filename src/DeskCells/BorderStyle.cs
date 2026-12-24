@@ -1,46 +1,50 @@
 namespace DeskCells;
 
-internal enum LineShape
-{
-    Plain,
-    Zigzag,
-    Dashes,
-    Brackets, // Only the corners.
-}
-
-/// <summary>A look for the border, put together from parts that <see cref="ZonePainter"/> can draw.</summary>
-internal sealed record BorderStyle(string Name, LineShape Shape, bool Glow = false)
+/// <summary>A look for the border. To add one, derive a class that draws it and list it here.</summary>
+internal abstract class BorderStyle(string name)
 {
     public const string Default = "Solid";
 
-    /// <summary>How far the glow reaches beyond the line, in 96-DPI units.</summary>
-    public const int GlowSize = 5;
-
     public static readonly IReadOnlyList<BorderStyle> All =
     [
-        new(Default, LineShape.Plain),
-        new("Minimal", LineShape.Brackets),
-        new("Dashed", LineShape.Dashes),
-        new("Zigzag", LineShape.Zigzag),
-        new("Neon", LineShape.Plain, Glow: true),
+        new LineStyle(Default, LineShape.Plain),
+        new LineStyle("Minimal", LineShape.Brackets),
+        new LineStyle("Dashed", LineShape.Dashes),
+        new LineStyle("Zigzag", LineShape.Zigzag),
+        new LineStyle("Neon", LineShape.Plain, glow: true),
+        new JournalStyle(),
+        new BlockStyle(),
+        new CyberStyle(),
+        new StitchStyle(),
+        new SpringStyle(),
+        new SummerStyle(),
+        new AutumnStyle(),
+        new WinterStyle(),
     ];
+
+    /// <summary>Also saved with the zone, so it must not change.</summary>
+    public string Name { get; } = name;
 
     /// <summary>A name from a newer version is drawn as a plain line.</summary>
     public static BorderStyle Find(string name) => All.FirstOrDefault(s => s.Name == name) ?? All[0];
-
-    /// <summary>From the middle of a zigzag line to its tips.</summary>
-    public static double Amplitude(double thickness, double scale) => 2.5 * scale + thickness / 4;
 
     /// <summary>
     /// How far inside the grid lines the border runs, in pixels. Neighboring zones share a grid line: plain borders lie on
     /// top of each other there, all others keep to their own side.
     /// </summary>
-    public double Inset(double thickness, double scale) => this switch
-    {
-        { Glow: true } => thickness / 2 + GlowSize * scale,
-        { Shape: LineShape.Zigzag } => Amplitude(thickness, scale) + thickness * 0.71 + 0.5 * scale, // Its tips are pointed.
-        { Shape: LineShape.Dashes } => thickness / 2 + scale,
-        { Shape: LineShape.Brackets } => thickness / 2 + 2 * scale,
-        _ => 0,
-    };
+    public virtual double Inset(double thickness, double scale) => 0;
+
+    /// <summary>From the middle of the border to where the label begins.</summary>
+    public virtual double LabelEdge(double thickness, double scale) => thickness / 2;
+
+    /// <summary>False if round corners would make no difference.</summary>
+    public virtual bool CanRound => true;
+
+    /// <summary>What the fill covers.</summary>
+    public virtual System.Windows.Media.Geometry Area(BorderArt art) => art.Area;
+
+    /// <summary>The line to leave out of the fill when the border is see-through, for borders that are one line.</summary>
+    public virtual System.Windows.Media.Geometry? Line(BorderArt art) => null;
+
+    public abstract void Draw(BorderArt art);
 }

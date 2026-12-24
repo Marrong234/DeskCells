@@ -108,10 +108,41 @@ public class ZoneOutlineTests
                 {
                     var drawing = new DrawingVisual();
                     using (var dc = drawing.RenderOpen())
-                        ZonePainter.DrawBorder(dc, style, Brushes.Red, thickness, shape, radius, scale);
+                        style.Draw(new BorderArt(dc, style, Colors.Red, thickness, shape, radius, scale));
                     var bounds = drawing.ContentBounds;
                     Assert.True(new Rect(-1, -1, 230, 402).Contains(bounds), $"{style.Name} {thickness} {scale}: {bounds}");
                     Assert.True(bounds is { Width: > 180, Height: > 350 }, $"{style.Name} {thickness} {scale}: {bounds}");
+                }
+            }
+        }
+    }
+
+    [Fact]
+    public void EveryStyleDrawsSmallAndSlantedZones()
+    {
+        Point[][] shapes =
+        [
+            [new(0, 0), new(76, 0), new(76, 100), new(0, 100)],
+            [new(0, 0), new(0, 100), new(76, 100), new(76, 0)], // Counterclockwise.
+            [new(0, 0), new(76, 100), new(0, 100)],
+            [new(0, 0), new(760, 100), new(0, 100)], // Sharper than any inset.
+            [new(76, 0), new(152, 100), new(76, 200), new(0, 100)],
+        ];
+        foreach (var style in BorderStyle.All)
+        {
+            foreach (var shape in shapes)
+            {
+                foreach (var (thickness, radius, scale) in new[] { (1, 0, 1.0), (4, 20, 1.0), (12, 30, 1.5) })
+                {
+                    var drawing = new DrawingVisual();
+                    using (var dc = drawing.RenderOpen())
+                        style.Draw(new BorderArt(dc, style, Colors.Red, thickness, shape, radius, scale));
+                    var bounds = drawing.ContentBounds;
+                    var zone = new Rect(shape[0], shape[0]);
+                    foreach (var p in shape)
+                        zone.Union(p);
+                    zone.Inflate(20, 20);
+                    Assert.True(bounds.Width > 0 && zone.Contains(bounds), $"{style.Name} {thickness} {shape[1]}: {bounds}");
                 }
             }
         }

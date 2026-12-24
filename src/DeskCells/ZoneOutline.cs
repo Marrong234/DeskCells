@@ -88,7 +88,7 @@ internal static class ZoneOutline
         })];
     }
 
-    private static bool IsClockwise(Point[] points) =>
+    public static bool IsClockwise(Point[] points) =>
         Enumerable.Range(0, points.Length).Sum(i => Vector.CrossProduct((Vector)points[i], (Vector)Next(points, i))) > 0;
 
     public static Geometry Build(Point[] points, double radius)

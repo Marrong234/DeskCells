@@ -178,6 +178,8 @@ public partial class SettingsWindow : Window
         {
             FontColor.AutoColor = $"#{ZonePainter.AutoInk(ZonePainter.LabelBack(zone)).ToString()[3..]}";
             LabelColor.AutoColor = zone.Color;
+            CornersBox.IsEnabled = BorderStyle.Find(zone.Style).CanRound;
+            CornersBox.Opacity = CornersBox.IsEnabled ? 1 : 0.45;
         }
         else
         {

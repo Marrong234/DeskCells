@@ -23,7 +23,8 @@ internal sealed class BorderSample : FrameworkElement
         double right = ActualWidth * 2, bottom = ActualHeight * 3;
         Point[] box = [new(1, 1), new(right, 1), new(right, bottom), new(1, bottom)];
         dc.PushClip(new RectangleGeometry(new Rect(RenderSize)));
-        ZonePainter.DrawBorder(dc, BorderStyle.Find(StyleName), brush, 2, box, radius: 0, scale: 1);
+        var style = BorderStyle.Find(StyleName);
+        style.Draw(new BorderArt(dc, style, brush.Color, 2, box, radius: 0, scale: 1));
         dc.Pop();
     }
 }
