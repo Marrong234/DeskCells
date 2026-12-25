@@ -6,6 +6,10 @@ A lightweight Windows desktop organizer with customizable zones.
 
 DeskCells draws named, colored zones around the icons on your Windows 11 desktop. Zones snap to the real icon grid and can be any polygon, not just a rectangle. Clicks pass straight through them, so the desktop works as usual.
 
+**Demo Video**
+
+https://github.com/user-attachments/assets/07547e54-077f-4c71-b49b-e0e032972c0c
+
 ![Three zones named Work, Code and Media around desktop icons](docs/images/overview.png)
 
 *Illustrative preview*
