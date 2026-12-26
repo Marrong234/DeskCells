@@ -28,12 +28,13 @@ public partial class App : Application
         var data = Array.IndexOf(e.Args, "--data");
         var store = new ZoneStore(data >= 0 && data + 1 < e.Args.Length ? Path.GetFullPath(e.Args[data + 1]) : ZoneStore.DefaultPath);
         var zones = store.Load();
+        Texts.Use(store.Language, Resources);
 
         var overlay = new OverlayWindow(zones);
         overlay.Show();
 
         if (store.BackupPath is { } backup)
-            MessageBox.Show($"Part of the zone file could not be read. The original was kept here:\n{backup}", "DeskCells");
+            MessageBox.Show(Texts.Get("Backup", backup), "DeskCells");
 
         void ShowSettings()
         {

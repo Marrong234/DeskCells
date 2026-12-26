@@ -32,8 +32,10 @@ try {
     Check 'name, color and thickness saved' ($z.name -eq '작업 폴더' -and $z.color -eq '#FF5722' -and $z.thickness -eq 8) "$($z.name) $($z.color) $($z.thickness)"
     Check 'unfinished color ignored' ($partial -eq '#00C8FF') $partial
 
-    Press 'AddButton'; $n = @((Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones)
+    Add-Zone; $n = @((Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones)
     Check 'new zone added' ($n.Count -eq 2) "zones=$($n.Count) corners=$((($n[1].corners) | ForEach-Object { "$($_.column),$($_.row)" }) -join ' ')"
+    Press 'AddButton'; Drag 80 590 240 815; $d = @((Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones)
+    Check 'new zone drawn with the mouse' ($d.Count -eq 3 -and (($d[2].corners | ForEach-Object { "$($_.column),$($_.row)" }) -join ' ') -eq '1,6 3,6 3,8 1,8') "zones=$($d.Count)"
     $l = $n[1].corners[0].column * 76; $t = $n[1].corners[0].row * 100
 
     Press 'EditButton'; Start-Sleep -Milliseconds 1500

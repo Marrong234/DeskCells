@@ -25,6 +25,8 @@ https://github.com/user-attachments/assets/07547e54-077f-4c71-b49b-e0e032972c0c
 - **Follows the icon grid:** zones adjust when you change the icon size or display scale.
 - **Border styles:** Solid, Dashed, Neon, Journal, Cyber, Glass, Ridge, four seasonal designs and more, with adjustable color, thickness, transparency and corners.
 - **Labels:** choose the font, size and colors, and drag the label along the border.
+- **One look for all:** apply the border, colors or font of one zone to all the others.
+- **English and Korean:** switch the language in the settings window.
 - **Settings themes:** five themes, or Auto to follow the Windows light or dark mode.
 - **Undo and redo** for your changes, and optional start with Windows.
 
@@ -45,9 +47,9 @@ The app is not code-signed, so Windows may show a SmartScreen warning the first 
 
 ### Creating a zone
 
-1. Select **New zone** in the settings window. Editing starts right away.
-2. Shape the zone on the desktop.
-3. Press <kbd>Esc</kbd> to finish. To change the zone later, select it and then **Edit shape and label**.
+1. Select **New zone** in the settings window. The desktop is shown.
+2. Drag around the icons that belong together. The zone snaps to the icon grid. To put a zone in the middle of the screen instead, press <kbd>Enter</kbd>.
+3. Name the zone, adjust its shape if you like, and press <kbd>Esc</kbd> to finish. To change the zone later, select it and then **Edit shape and label**.
 
 Changes are saved automatically. Closing the settings window leaves your zones on the desktop; start DeskCells again to reopen it. To stop the app, select **Quit and hide zones**.
 

@@ -32,5 +32,7 @@ function Find($id, $by = $A::AutomationIdProperty) {
     throw "control $id not found"
 }
 function Press($id, $by = $A::AutomationIdProperty) { (Find $id $by).GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 300 }
+# Without drawing it: puts the new zone in the middle of the screen.
+function Add-Zone { Press 'AddButton'; Start-Sleep -Milliseconds 1200; Press 'ShapeKeys' }
 function Zone { (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones[0] }
 function Drag($x0, $y0, $x, $y) { [Mouse]::Down($x0, $y0); [Mouse]::DragTo($x0, $y0, $x, $y); [Mouse]::Up() }

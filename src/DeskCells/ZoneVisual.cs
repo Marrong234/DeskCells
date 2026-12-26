@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
@@ -8,11 +9,14 @@ namespace DeskCells;
 internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 {
     private const double HandleRadius = 7;
+    private const double MinDrawing = 10;
 
     private DesktopGrid? _grid;
     private Zone? _selected;
     private bool _editing;
     private Drag? _drag;
+    private Zone? _draft; // The zone being drawn. It has no shape until the mouse is dragged.
+    private Point? _drawnFrom;
     private int? _corner; // The one the arrow keys move; null is the whole zone.
 
     /// <summary>What dragging can change about a zone.</summary>
@@ -30,6 +34,9 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
     /// <summary>The user double-clicked a name label.</summary>
     public event Action? NameEditRequested;
     public event Action? SelectionChanged;
+
+    /// <summary>The user drew the zone given to <see cref="StartDrawing"/>. It is not in the list yet.</summary>
+    public event Action<Zone>? Drawn;
 
     /// <summary>Nothing is drawn until the grid is known.</summary>
     public DesktopGrid? Grid
@@ -65,6 +72,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         set
         {
             EndDrag();
+            StopDrawing();
             _editing = value;
             _corner = null;
             InvalidateVisual();
@@ -86,7 +94,9 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         {
             foreach (var zone in zones)
                 ZonePainter.Draw(dc, zone, ToPixels(zone.Corners, grid), AnchorOf(zone, grid), Scale, Screen);
-            if (Editing && Selected is { } selected)
+            if (_draft is not null)
+                DrawDraft(dc, _draft, grid);
+            else if (Editing && Selected is { } selected)
                 DrawHandles(dc, ToPixels(selected.Corners, grid), LabelOf(selected, grid));
         }
         dc.Pop();
@@ -99,6 +109,23 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 
     private static Point? AnchorOf(Zone zone, DesktopGrid grid) => zone.LabelAt is { } at
         ? new Point(grid.Left + at.Column * grid.CellWidth, grid.Top + at.Row * grid.CellHeight) : null;
+
+    /// <summary>The new zone as it will be, or what to do as long as there is nothing of it.</summary>
+    private void DrawDraft(DrawingContext dc, Zone draft, DesktopGrid grid)
+    {
+        if (draft.Corners.Count > 0)
+        {
+            ZonePainter.Draw(dc, draft, ToPixels(draft.Corners, grid), null, Scale, Screen);
+            return;
+        }
+
+        var text = new FormattedText(Texts.Get("DrawOnDesktop"), CultureInfo.CurrentUICulture, FlowDirection.LeftToRight,
+            new Typeface("Segoe UI, Malgun Gothic"), 20 * Scale, Brushes.White, 1);
+        var box = new Rect((Screen.Width - text.Width) / 2 - 24 * Scale, 0.12 * Screen.Height, text.Width + 48 * Scale, text.Height + 24 * Scale);
+        dc.DrawRoundedRectangle(new SolidColorBrush(Color.FromArgb(0xD0, 0x10, 0x17, 0x20)), null, box, 12 * Scale, 12 * Scale);
+        dc.DrawText(text, new Point(box.X + 24 * Scale, box.Y + 12 * Scale));
+    }
+
     private void DrawHandles(DrawingContext dc, Point[] points, ZonePainter.Label? label)
     {
         var pen = new Pen(Brushes.Black, Scale);
@@ -121,6 +148,13 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         _corner = null;
         InvalidateVisual();
         var mouse = Mouse(e);
+        if (_draft is not null)
+        {
+            _drawnFrom = mouse;
+            CaptureMouse();
+            return;
+        }
+
         if (Selected is { } zone)
         {
             if (LabelOf(zone, grid) is { } own && IsNear(own.Spot.Handle, mouse))
@@ -172,6 +206,15 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
+        if (_draft is not null && _drawnFrom is { } from && Grid is { } grid)
+        {
+            // A click, even with a shaky hand, is no zone. Going back to where the drag began takes it back.
+            var to = Mouse(e);
+            _draft.Corners = (to - from).Length < MinDrawing * Scale ? [] : grid.Rectangle(from.X, from.Y, to.X, to.Y, LastCorner(grid));
+            InvalidateVisual();
+            return;
+        }
+
         if (_drag is not { } drag)
             return;
         drag.Move(Mouse(e));
@@ -201,12 +244,55 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
             (zone.Corners, zone.LabelAt) = (moved.Corners, moved.LabelAt);
     }
 
+    // Drawing a new zone
+
+    /// <summary>The next drag draws the outline of this zone, wherever it begins. Only in edit mode.</summary>
+    public void StartDrawing(Zone draft)
+    {
+        EndDrag();
+        (_draft, _corner) = (draft, null);
+        Cursor = Cursors.Cross;
+        InvalidateVisual();
+    }
+
+    public void StopDrawing()
+    {
+        if (_draft is null)
+            return;
+        (_draft, _drawnFrom) = (null, null); // Before releasing, as in EndDrag.
+        ReleaseMouseCapture();
+        Cursor = null;
+        InvalidateVisual();
+    }
+
+    private void EndDrawing()
+    {
+        if (_draft is not { } draft || _drawnFrom is null)
+            return;
+        _drawnFrom = null;
+        ReleaseMouseCapture();
+        if (draft.Corners.Count == 0)
+            return; // Only a click: keep waiting.
+        StopDrawing();
+        Drawn?.Invoke(draft);
+    }
+
+    /// <summary>Something took the mouse away in the middle of a drag, so start over.</summary>
+    private void ForgetDrawing()
+    {
+        if (_draft is null || _drawnFrom is null)
+            return;
+        _drawnFrom = null;
+        _draft.Corners = [];
+        InvalidateVisual();
+    }
+
     // Editing with the keyboard
 
     /// <summary>Goes from the whole zone through its corners and back.</summary>
     public void PickNextCorner()
     {
-        if (Selected is not { } zone)
+        if (_draft is not null || Selected is not { } zone)
             return;
         _corner = _corner is not { } corner ? 0 : corner + 1 < zone.Corners.Count ? corner + 1 : null;
         InvalidateVisual();
@@ -244,7 +330,7 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
 
     private void ChangeByKey(string? key, Action<Zone, DesktopGrid> change)
     {
-        if (!Editing || _drag is not null || Selected is not { } zone || Grid is not { } grid)
+        if (!Editing || _draft is not null || _drag is not null || Selected is not { } zone || Grid is not { } grid)
             return;
         var before = zone.Corners;
         change(zone, grid);
@@ -276,13 +362,21 @@ internal sealed class ZoneVisual(List<Zone> zones) : FrameworkElement
         var last = LastCorner(grid);
         return p.Column >= 0 && p.Row >= 0 && p.Column <= last.Column && p.Row <= last.Row;
     }
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => EndDrag();
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    {
+        EndDrawing();
+        EndDrag();
+    }
 
-    protected override void OnLostMouseCapture(MouseEventArgs e) => EndDrag();
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        ForgetDrawing();
+        EndDrag();
+    }
 
     protected override void OnMouseRightButtonDown(MouseButtonEventArgs e)
     {
-        if (!Editing || _drag is not null || Selected is not { } zone || Grid is not { } grid)
+        if (!Editing || _draft is not null || _drag is not null || Selected is not { } zone || Grid is not { } grid)
             return;
 
         var mouse = Mouse(e);
