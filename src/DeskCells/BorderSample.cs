@@ -19,11 +19,12 @@ internal sealed class BorderSample : FrameworkElement
     {
         if (Brush is not { } brush)
             return;
-        // The top left corner of a larger zone; a whole one would be too small to tell the styles apart.
-        double right = ActualWidth * 2, bottom = ActualHeight * 3;
-        Point[] box = [new(1, 1), new(right, 1), new(right, bottom), new(1, bottom)];
-        dc.PushClip(new RectangleGeometry(new Rect(RenderSize)));
+        // One corner of a larger zone; a whole one would be too small to tell the styles apart.
         var style = BorderStyle.Find(StyleName);
+        double width = ActualWidth * 2 - 1, height = ActualHeight * 3 - 1;
+        double left = style.IsBestAtTheBottom ? ActualWidth - 1 - width : 1, top = style.IsBestAtTheBottom ? ActualHeight - 1 - height : 1;
+        Point[] box = [new(left, top), new(left + width, top), new(left + width, top + height), new(left, top + height)];
+        dc.PushClip(new RectangleGeometry(new Rect(RenderSize)));
         style.Draw(new BorderArt(dc, style, brush.Color, 2, box, radius: 0, scale: 1));
         dc.Pop();
     }

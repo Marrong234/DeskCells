@@ -66,6 +66,10 @@ internal sealed class BorderArt
     /// <summary>The same outline at another distance from the grid lines.</summary>
     public Point[] PointsAt(double inset) => ZoneOutline.Inset(_grid, inset);
 
+    /// <summary>A line inside the border's middle line, the same distance away everywhere, also around the corners.</summary>
+    public Geometry Outline(double step) =>
+        ZoneOutline.Build(PointsAt(Style.Inset(Thickness, Scale) + step), Math.Max(0, Radius - step), Radius == 0 ? 0 : Radius + step);
+
     public void Stroke(Geometry line, Color color, double width, double opacity = 1, bool round = false)
     {
         var cap = round ? PenLineCap.Round : PenLineCap.Flat;
@@ -110,18 +114,26 @@ internal sealed class BorderArt
     }
 
     /// <summary>A vivid color from the other side of the color wheel.</summary>
-    public static Color Opposite(Color color)
+    public static Color Opposite(Color color) => FromHue((Hue(color) ?? 180) + 155, 0.82, 1); // Gray gives a pink.
+
+    /// <summary>In degrees, from -60 to 300. Null for a gray, which has none.</summary>
+    public static double? Hue(Color color)
     {
         double max = Math.Max(color.R, Math.Max(color.G, color.B)), min = Math.Min(color.R, Math.Min(color.G, color.B)), range = max - min;
-        var hue = range == 0 ? 180 // Gray has none; this gives a pink.
+        return range == 0 ? null
             : max == color.R ? 60 * ((color.G - color.B) / range)
             : max == color.G ? 60 * ((color.B - color.R) / range) + 120
             : 60 * ((color.R - color.G) / range) + 240;
-        hue = (hue + 155 + 360) % 360;
+    }
+
+    /// <summary>Saturation and brightness go from 0 to 1.</summary>
+    public static Color FromHue(double hue, double saturation, double brightness)
+    {
+        hue = (hue + 360) % 360;
         byte Channel(double n)
         {
             var k = (n + hue / 60) % 6;
-            return (byte)Math.Round(255 * (1 - 0.82 * Math.Max(0, Math.Min(Math.Min(k, 4 - k), 1))));
+            return (byte)Math.Round(255 * brightness * (1 - saturation * Math.Max(0, Math.Min(Math.Min(k, 4 - k), 1))));
         }
 
         return Color.FromRgb(Channel(5), Channel(3), Channel(1));

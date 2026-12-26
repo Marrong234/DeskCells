@@ -91,7 +91,10 @@ internal static class ZoneOutline
     public static bool IsClockwise(Point[] points) =>
         Enumerable.Range(0, points.Length).Sum(i => Vector.CrossProduct((Vector)points[i], (Vector)Next(points, i))) > 0;
 
-    public static Geometry Build(Point[] points, double radius)
+    public static Geometry Build(Point[] points, double radius) => Build(points, radius, radius);
+
+    /// <summary>With another radius for the inner corners. For clockwise points.</summary>
+    public static Geometry Build(Point[] points, double radius, double innerRadius)
     {
         points = Simplify(points);
         var n = points.Length;
@@ -99,7 +102,8 @@ internal static class ZoneOutline
         using var g = geometry.Open();
         for (var i = 0; i < n; i++)
         {
-            var round = Round(points, i, radius);
+            var isInner = Vector.CrossProduct(points[i] - points[(i + n - 1) % n], points[(i + 1) % n] - points[i]) < 0;
+            var round = Round(points, i, isInner ? innerRadius : radius);
             var turn = Vector.CrossProduct(round.Back, round.Ahead) < 0 ? SweepDirection.Clockwise : SweepDirection.Counterclockwise;
             if (i == 0)
                 g.BeginFigure(round.From, isFilled: true, isClosed: true);

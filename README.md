@@ -23,7 +23,7 @@ https://github.com/user-attachments/assets/07547e54-077f-4c71-b49b-e0e032972c0c
 
 - **Free-form zones:** drag, add and remove corners to fit a zone around your icons.
 - **Follows the icon grid:** zones adjust when you change the icon size or display scale.
-- **Border styles:** Solid, Dashed, Neon, Journal, Cyber, four seasonal designs and more, with adjustable color, thickness, transparency and corners.
+- **Border styles:** Solid, Dashed, Neon, Journal, Cyber, Glass, Ridge, four seasonal designs and more, with adjustable color, thickness, transparency and corners.
 - **Labels:** choose the font, size and colors, and drag the label along the border.
 - **Settings themes:** five themes, or Auto to follow the Windows light or dark mode.
 - **Undo and redo** for your changes, and optional start with Windows.
