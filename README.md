@@ -19,6 +19,16 @@ https://github.com/user-attachments/assets/07547e54-077f-4c71-b49b-e0e032972c0c
 > [!NOTE]
 > DeskCells is in early development, so expect some rough edges.
 
+## What's new in 0.2.0
+
+- **Draw a zone:** select *New zone* and drag around the icons, and the zone gets that size.
+- **Apply to other zones:** copy the border, colors or font of one zone to all the others in one step.
+- **Korean:** the settings window is available in English and Korean.
+- **Two new border styles** made for photo wallpapers: Glass and Ridge.
+- Fonts with restricted or unclear licenses are no longer offered. Labels that used one are shown in the default font.
+
+See the [release notes](https://github.com/Marrong234/DeskCells/releases/tag/v0.2.0) for details. Zones made with 0.1.0 are kept.
+
 ## Features
 
 - **Free-form zones:** drag, add and remove corners to fit a zone around your icons.
@@ -44,6 +54,8 @@ You need 64-bit (x64) Windows 11. You do not need to install .NET.
 2. Run `DeskCells.exe`.
 
 The app is not code-signed, so Windows may show a SmartScreen warning the first time you run it.
+
+To update from an older version, select **Quit and hide zones**, then replace the files in that folder with the new ones. Your zones are stored elsewhere and are kept.
 
 ### Creating a zone
 
@@ -76,6 +88,7 @@ To start with only the zones showing, run `DeskCells.exe --background`.
 - Zones appear on the primary monitor only.
 - If Windows rearranges your icons, zones stay at their grid position and do not follow them.
 - Thick borders can overlap icons.
+- Many fonts have no Korean letters. Windows then shows a Korean label in another font, whichever one you choose.
 - Some fonts that office suites install, such as the HY and Human (휴먼) families, are not offered because their licenses are restricted or unclear.
 
 ## Your data
@@ -91,6 +104,12 @@ git clone https://github.com/Marrong234/DeskCells.git
 cd DeskCells
 dotnet test
 dotnet run --project src/DeskCells
+```
+
+To build the single `DeskCells.exe` that the releases contain:
+
+```
+dotnet publish src/DeskCells -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -o publish
 ```
 
 Built with C# and WPF. The [design plan](docs/poc-plan.md) and [test results](docs/poc-results.md) are in Korean.
