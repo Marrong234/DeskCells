@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 
 namespace DeskCells.Tests;
 
@@ -181,6 +182,29 @@ public class ZoneOutlineTests
         }
 
         Assert.Equal(isTall, Count(800) > Count(200));
+    }
+
+    /// <summary>All but Glass, which has a sheen of its own.</summary>
+    [Fact]
+    public void WithoutAFillTheMiddleOfAZoneIsClear()
+    {
+        foreach (var style in BorderStyle.All.Where(s => s.Name != "Glass"))
+        {
+            Assert.Equal((0, 255), (Middle(100), Middle(0)));
+
+            byte Middle(int transparency)
+            {
+                var zone = new Zone { Style = style.Name, Thickness = 4, FillTransparency = transparency };
+                var drawing = new DrawingVisual();
+                using (var dc = drawing.RenderOpen())
+                    ZonePainter.Draw(dc, zone, [new(0, 0), new(200, 0), new(200, 400), new(0, 400)], null, 1, new Rect(0, 0, 200, 400));
+                var bitmap = new RenderTargetBitmap(200, 400, 96, 96, PixelFormats.Pbgra32);
+                bitmap.Render(drawing);
+                var pixel = new byte[4];
+                bitmap.CopyPixels(new Int32Rect(100, 200, 1, 1), pixel, 4, 0);
+                return pixel[3];
+            }
+        }
     }
 
     [Fact]
