@@ -26,6 +26,8 @@ public partial class SettingsWindow : Window
     private readonly ZoneStore _store;
     private bool _loading = true; // While controls are filled in, so that does not count as an edit.
     private bool _editing;
+    private bool _drawing; // Only while editing.
+    private bool _editingForDrawing; // Editing began with the new zone, so cancelling that ends it.
     private bool _closed;
     private double _grown; // By how much the window became higher for the hint.
 
@@ -43,12 +45,10 @@ public partial class SettingsWindow : Window
 
         AutostartBox.IsChecked = Autostart.Enabled;
         FontBox.ItemsSource = LabelFonts.Offered(Fonts.SystemFontFamilies.Select(f => f.Source));
-        StyleBox.ItemsSource = BorderStyle.All.Select(s => s.Name).ToList();
         FontSizeBox.ItemsSource = Enumerable.Range(Zone.MinFontSize, Zone.MaxFontSize - Zone.MinFontSize + 1).ToList();
-        ThemeBox.ItemsSource = SettingsTheme.All
-            .Select(t => KeyValuePair.Create(t.Name, t.Name switch { "Dock" => "Dock (light)", "Orbit" => "Orbit (dark)", var name => name }))
-            .Prepend(KeyValuePair.Create(SettingsTheme.Auto, "Auto")).ToList();
-        ThemeBox.SelectedValue = SettingsTheme.All.Any(t => t.Name == store.Theme) ? store.Theme : SettingsTheme.Auto;
+        LanguageBox.ItemsSource = Texts.Languages;
+        LanguageBox.SelectedValue = Texts.Language;
+        ShowChoices();
         _loading = false;
 
         // Icons fill up from the left, so stay out of the way on the right.
@@ -71,6 +71,7 @@ public partial class SettingsWindow : Window
         overlay.Zones.SelectionChanged += OnOverlaySelection;
         overlay.Zones.LayoutChanged += Changed;
         overlay.Zones.NameEditRequested += EditName;
+        overlay.Zones.Drawn += OnDrawn;
         SystemEvents.UserPreferenceChanged += OnWindowsSettingChanged;
         ShowHistory();
         Loaded += (_, _) => (_zones.Count == 0 ? AddButton : (UIElement)ZoneList).Focus();
@@ -83,7 +84,7 @@ public partial class SettingsWindow : Window
         base.OnClosing(e);
         if (!_saveTimer.IsEnabled || SaveNow())
             return;
-        e.Cancel = MessageBox.Show(this, $"{SaveProblemText.Text}\n\nClose anyway? The last changes are lost when DeskCells quits.",
+        e.Cancel = MessageBox.Show(this, Texts.Get("CloseAnyway", SaveProblemText.Text),
             Title, MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) != MessageBoxResult.Yes;
     }
 
@@ -95,6 +96,7 @@ public partial class SettingsWindow : Window
         _overlay.Zones.SelectionChanged -= OnOverlaySelection;
         _overlay.Zones.LayoutChanged -= Changed;
         _overlay.Zones.NameEditRequested -= EditName;
+        _overlay.Zones.Drawn -= OnDrawn;
         SystemEvents.UserPreferenceChanged -= OnWindowsSettingChanged;
         base.OnClosed(e);
     }
@@ -119,6 +121,31 @@ public partial class SettingsWindow : Window
 
     private void ApplyTheme() => SettingsTheme.Find(_store.Theme).ApplyTo(Resources);
 
+    // Language
+
+    private void LanguageBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loading)
+            return;
+        _store.Language = (string)LanguageBox.SelectedValue;
+        Texts.Use(_store.Language, Application.Current.Resources);
+        _loading = true;
+        ShowChoices();
+        _loading = false;
+        ShowSelected();
+        _overlay.Zones.InvalidateVisual();
+        SaveNow();
+    }
+
+    /// <summary>The lists whose entries are in the chosen language.</summary>
+    private void ShowChoices()
+    {
+        StyleBox.ItemsSource = BorderStyle.All.Select(s => new Choice(s.Name, Texts.Get("Style." + s.Name))).ToList();
+        ThemeBox.ItemsSource = SettingsTheme.All.Select(t => t.Name).Prepend(SettingsTheme.Auto)
+            .Select(name => new Choice(name, name is SettingsTheme.Auto or "Dock" or "Orbit" ? Texts.Get("Theme." + name) : name)).ToList();
+        ThemeBox.SelectedValue = SettingsTheme.All.Any(t => t.Name == _store.Theme) ? _store.Theme : SettingsTheme.Auto;
+    }
+
     // Selected zone
 
     private void OnOverlaySelection() => ZoneList.SelectedItem = _overlay.Zones.Selected;
@@ -127,6 +154,7 @@ public partial class SettingsWindow : Window
     {
         if (_loading)
             return;
+        StopDrawing(); // The user turned to another zone.
         ShowSelected();
         _history?.Replace(Snapshot()); // So that undo comes back to the zone that was changed.
     }
@@ -153,7 +181,7 @@ public partial class SettingsWindow : Window
         _loading = true;
         var zone = Current ?? new Zone();
         NameBox.Text = zone.Name;
-        StyleBox.SelectedItem = BorderStyle.Find(zone.Style).Name;
+        StyleBox.SelectedValue = BorderStyle.Find(zone.Style).Name;
         ZoneColor.Color = Current?.Color;
         ThicknessSlider.Value = zone.Thickness;
         BorderTransparencySlider.Value = zone.BorderTransparency;
@@ -172,8 +200,10 @@ public partial class SettingsWindow : Window
     private void ShowDerived()
     {
         ZoneCount.Text = $"{_zones.Count}";
+        ApplyButton.IsEnabled = _zones.Count > 1;
+        ApplyButton.Opacity = ApplyButton.IsEnabled ? 1 : 0.45;
         NoZones.Visibility = _zones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        AddButton.Style = (Style)FindResource(_zones.Count == 0 ? "Primary" : typeof(Button)); // The only thing to do.
+        AddButton.Style = (Style)FindResource(_zones.Count == 0 && !_drawing ? "Primary" : typeof(Button)); // The only thing to do.
         if (Current is { } zone)
         {
             FontColor.AutoColor = $"#{ZonePainter.AutoInk(ZonePainter.LabelBack(zone)).ToString()[3..]}";
@@ -210,6 +240,55 @@ public partial class SettingsWindow : Window
             SaveNow();
         else
             SaveSoon(SaveDelay);
+    }
+
+    // Copying the look to the other zones
+
+    private void Apply_Click(object sender, RoutedEventArgs e)
+    {
+        ShowApply();
+        ApplyPopup.IsOpen = true;
+    }
+
+    private void ApplyPart_Click(object sender, RoutedEventArgs e) => ShowApply();
+
+    private Look ApplyLook => (ApplyBorderBox.IsChecked == true ? Look.Border : 0) | (ApplyColorsBox.IsChecked == true ? Look.Colors : 0) |
+        (ApplyTextBox.IsChecked == true ? Look.Text : 0);
+
+    private void ShowApply()
+    {
+        var others = _zones.Count - 1;
+        ApplyNowButton.Content = others == 1 ? Texts.Get("ApplyOne") : Texts.Get("ApplyMany", others);
+        ApplyNowButton.IsEnabled = ApplyLook != 0;
+    }
+
+    private void ApplyNow_Click(object sender, RoutedEventArgs e)
+    {
+        ApplyPopup.IsOpen = false;
+        Edit(zone =>
+        {
+            foreach (var other in _zones.Where(z => z != zone))
+                other.CopyLook(zone, ApplyLook);
+            ZoneList.Items.Refresh();
+        });
+    }
+
+    // Without this, the click that closes the popup would open it again.
+    private void ApplyPopup_Opened(object? sender, EventArgs e)
+    {
+        ApplyButton.IsHitTestVisible = false;
+        ApplyParts.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }
+
+    private void ApplyPopup_Closed(object? sender, EventArgs e) => ApplyButton.IsHitTestVisible = true;
+
+    private void ApplyPopup_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape)
+            return;
+        ApplyPopup.IsOpen = false;
+        ApplyButton.Focus();
+        e.Handled = true;
     }
 
     // Undo
@@ -267,7 +346,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
-            SaveProblemText.Text = $"Your last changes could not be saved. DeskCells keeps trying. {e.Message}";
+            SaveProblemText.Text = Texts.Get("SaveProblem", e.Message);
             SaveProblem.Visibility = Visibility.Visible;
             SaveSoon(RetryDelay);
             return false;
@@ -294,7 +373,7 @@ public partial class SettingsWindow : Window
     private void Corners_Changed(object sender, RoutedEventArgs e) => Edit(zone => zone.Rounded = RoundBox.IsChecked == true);
 
     private void StyleBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
-        zone.Style = StyleBox.SelectedItem as string ?? zone.Style);
+        zone.Style = StyleBox.SelectedValue as string ?? zone.Style);
 
     private void FontBox_SelectionChanged(object sender, SelectionChangedEventArgs e) => Edit(zone =>
         zone.FontFamily = FontBox.SelectedItem as string ?? zone.FontFamily);
@@ -311,8 +390,66 @@ public partial class SettingsWindow : Window
         NameBox.SelectAll();
     }
 
+    /// <summary>The user draws the new zone on the desktop. While that lasts, the same button cancels it.</summary>
     private void Add_Click(object sender, RoutedEventArgs e)
     {
+        if (_drawing)
+        {
+            CancelDrawing();
+            return;
+        }
+
+        _editingForDrawing = !_editing;
+        StartEditing(() => ShapeKeys.Focus());
+        _overlay.Zones.StartDrawing(NewZone());
+        ShowDrawing(true);
+    }
+
+    private Zone NewZone() => new()
+    {
+        Name = Texts.Get("NewName", _zones.Count + 1),
+        Color = NewZoneColors[_zones.Count % NewZoneColors.Length],
+    };
+
+    private void OnDrawn(Zone zone)
+    {
+        StopDrawing();
+        AddZone(zone);
+    }
+
+    private void StopDrawing()
+    {
+        if (!_drawing)
+            return;
+        _overlay.Zones.StopDrawing();
+        ShowDrawing(false);
+    }
+
+    private void CancelDrawing()
+    {
+        StopDrawing();
+        if (_editingForDrawing)
+            SetEditing(false);
+    }
+
+    private void ShowDrawing(bool drawing)
+    {
+        _drawing = drawing;
+        AddIcon.Visibility = drawing ? Visibility.Collapsed : Visibility.Visible;
+        AddCaption.SetResourceReference(TextBlock.TextProperty, drawing ? "T.Cancel" : "T.NewZone");
+        AddButton.SetResourceReference(AutomationProperties.NameProperty, drawing ? "T.Cancel" : "T.NewZone");
+        AddButton.SetResourceReference(ToolTipProperty, drawing ? "T.Cancel" : "T.NewZoneTip");
+        MouseHint.SetResourceReference(TextBlock.TextProperty, drawing ? "T.DrawMouse" : "T.ShapeMouse");
+        KeyboardHint.SetResourceReference(TextBlock.TextProperty, drawing ? "T.DrawKeyboard" : "T.ShapeKeyboard");
+        ShapeKeys.SetResourceReference(AutomationProperties.NameProperty, drawing ? "T.Draw" : "T.Shape");
+        ShapeKeys.SetResourceReference(AutomationProperties.HelpTextProperty, drawing ? "T.DrawHelp" : "T.ShapeHelp");
+        ShowDerived();
+    }
+
+    /// <summary>For a new zone without the mouse.</summary>
+    private void AddInTheMiddle()
+    {
+        StopDrawing();
         // Around the middle of the screen, away from the icons that fill up from the left.
         GridPoint middle = new(8, 4);
         if (_overlay.Zones.Grid is { } grid)
@@ -322,12 +459,8 @@ public partial class SettingsWindow : Window
         }
 
         int left = middle.Column - 2, right = middle.Column + 2, top = middle.Row - 1, bottom = middle.Row + 1;
-        var zone = new Zone
-        {
-            Name = $"Zone {_zones.Count + 1}",
-            Color = NewZoneColors[_zones.Count % NewZoneColors.Length],
-            Corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)],
-        };
+        var zone = NewZone();
+        zone.Corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
         AddZone(zone);
     }
 
@@ -335,8 +468,9 @@ public partial class SettingsWindow : Window
     {
         if (Current is not { } zone)
             return;
+        StopDrawing();
         var copy = zone.Copy();
-        copy.Name = $"{zone.Name} copy";
+        copy.Name = Texts.Get("CopyName", zone.Name);
         if (copy.Name.Length > NameBox.MaxLength)
             copy.Name = zone.Name;
 
@@ -357,7 +491,7 @@ public partial class SettingsWindow : Window
 
     private void Delete_Click(object sender, RoutedEventArgs e)
     {
-        if (Current is not { } zone || MessageBox.Show(this, $"Delete the zone '{zone.Name}'? Your icons stay where they are.",
+        if (Current is not { } zone || MessageBox.Show(this, Texts.Get("DeleteQuestion", zone.Name),
                 Title, MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
         var index = _zones.IndexOf(zone);
@@ -397,8 +531,14 @@ public partial class SettingsWindow : Window
             focus();
     }
 
-    // The button stands for the shape: pressing it with Space or Enter picks the next corner.
-    private void ShapeKeys_Click(object sender, RoutedEventArgs e) => _overlay.Zones.PickNextCorner();
+    // The button stands for the shape: pressing it with Space or Enter picks the next corner, or makes the new zone.
+    private void ShapeKeys_Click(object sender, RoutedEventArgs e)
+    {
+        if (_drawing)
+            AddInTheMiddle();
+        else
+            _overlay.Zones.PickNextCorner();
+    }
 
     private void ShapeKeys_KeyDown(object sender, KeyEventArgs e)
     {
@@ -423,9 +563,10 @@ public partial class SettingsWindow : Window
     {
         if (_editing == editing)
             return;
+        StopDrawing();
         _editing = editing;
         _overlay.SetEditing(editing);
-        EditButton.Content = editing ? "Done editing" : "Edit shape and label";
+        EditButton.SetResourceReference(ContentProperty, editing ? "T.DoneEditing" : "T.Edit");
         ShapeKeys.Visibility = editing ? Visibility.Visible : Visibility.Collapsed;
         // On a small screen only as far as there is room; the rest scrolls.
         if (editing)
@@ -466,7 +607,10 @@ public partial class SettingsWindow : Window
         base.OnKeyDown(e);
         if (e.Handled || !_editing || e.Key != Key.Escape)
             return;
-        SetEditing(false);
+        if (_drawing)
+            CancelDrawing();
+        else
+            SetEditing(false);
         e.Handled = true;
     }
 
@@ -495,8 +639,8 @@ public partial class SettingsWindow : Window
     {
         base.OnStateChanged(e);
         var maximized = WindowState == WindowState.Maximized;
-        MaximizeButton.ToolTip = maximized ? "Restore" : "Maximize";
-        AutomationProperties.SetName(MaximizeButton, maximized ? "Restore" : "Maximize");
+        MaximizeButton.SetResourceReference(ToolTipProperty, maximized ? "T.Restore" : "T.Maximize");
+        MaximizeButton.SetResourceReference(AutomationProperties.NameProperty, maximized ? "T.Restore" : "T.Maximize");
         MaximizeIcon.Data = Geometry.Parse(maximized ? "M0 3H8V11H0ZM3 3V0H11V8H8" : "M0 0H10V10H0Z");
 
         // Windows pushes the frame of a maximized window past the screen edges; without a frame that would cut off content.

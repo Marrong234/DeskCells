@@ -5,7 +5,7 @@ $data = "$env:TEMP\DeskCells-poc\zones.json"
 if (-not $KeepData) {
     [void](New-Item -ItemType Directory -Force (Split-Path $data))
     $corners = (6, 2), (11, 2), (11, 5), (9, 5), (9, 4), (6, 4) | ForEach-Object { @{ column = $_[0]; row = $_[1] } }
-    $json = @{ version = 1; zones = @(@{ name = ''; color = '#00C8FF'; thickness = 4; corners = $corners }) } | ConvertTo-Json -Depth 5
+    $json = @{ version = 1; language = 'en'; zones = @(@{ name = ''; color = '#00C8FF'; thickness = 4; corners = $corners }) } | ConvertTo-Json -Depth 5
     [IO.File]::WriteAllText($data, $json)
 }
 $exe = "$PSScriptRoot\..\..\src\DeskCells\bin\Debug\net10.0-windows10.0.22000.0\DeskCells.exe"

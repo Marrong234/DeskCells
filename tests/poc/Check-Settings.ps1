@@ -3,7 +3,7 @@
 param($Shots)
 . "$PSScriptRoot\Common.ps1"
 $data = "$env:TEMP\DeskCells-poc\zones.json"; [void](New-Item -ItemType Directory -Force (Split-Path $data))
-[IO.File]::WriteAllText($data, '{"version":1,"zones":[]}')
+[IO.File]::WriteAllText($data, '{"version":1,"language":"en","zones":[]}')
 & "$PSScriptRoot\Start-App.ps1" -Settings -KeepData; if ($LASTEXITCODE) { exit 1 }
 $app = Get-Process DeskCells; $h = $app.MainWindowHandle
 Start-Check
@@ -20,7 +20,7 @@ function Seen($id) { try { -not (Find $id).Current.IsOffscreen } catch { $false 
 try {
     Check 'first run explains what to do' ((Seen 'NoZones') -and -not (Find 'EditButton').Current.IsEnabled) ''; Shot 'empty'
     $r = $A::FromHandle($h).Current.BoundingRectangle; $place = "$($r.X) $($r.Y) $($r.Width) $($r.Height)"
-    Press 'AddButton'; Start-Sleep -Milliseconds 1200; $z = @(Zones); $made = Shape $z[0]
+    Add-Zone; $z = @(Zones); $made = Shape $z[0]
     Check 'new zone: desktop shown, editing, name selected' ((Exposed) -eq $false -and [Poc]::At(1200, 900) -like 'HwndWrapper*' -and (Focus) -eq 'NameBox' -and $z.Count -eq 1) "focus=$(Focus) at=$([Poc]::At(1200, 900))"
     Keys 'Mail'; Check 'typing names it' (@(Zones)[0].name -eq 'Mail') @(Zones)[0].name; Shot 'editing'
     Keys '^z'; Check 'undo takes back the typing at once' (@(Zones)[0].name -eq 'Zone 1' -and (Pattern 'NameBox' 'Value').Current.Value -eq 'Zone 1') @(Zones)[0].name
@@ -47,7 +47,7 @@ try {
     Keys '{F2}'; Check 'F2 goes to the name' ((Focus) -eq 'NameBox') (Focus)
     (Find 'ZoneList').FindFirst('Children', [Windows.Automation.Condition]::TrueCondition).SetFocus()
     $order = foreach ($i in 1..32) { $e = $A::FocusedElement.Current; if ($e.AutomationId) { $e.AutomationId } else { 'item' }; [Windows.Forms.SendKeys]::SendWait('{TAB}'); Start-Sleep -Milliseconds 60 }; $o = $order -join ' '
-    Check 'Tab: list, settings, footer, title bar' ($o -match '^item AddButton DuplicateButton DeleteButton EditButton NameBox .*ThemeBox ExitButton .*MinimizeButton MaximizeButton CloseButton') $o
+    Check 'Tab: list, settings, footer, title bar' ($o -match '^item AddButton DuplicateButton DeleteButton EditButton NameBox .*LanguageBox ThemeBox ExitButton .*MinimizeButton MaximizeButton CloseButton') $o
 
     # The first color field is the border's. No # typed.
     Keys '12' 'ColorBox'; $hint = Seen 'ProblemText'; Shot 'color'

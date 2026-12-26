@@ -34,6 +34,21 @@ public class DesktopGridTests
     public void SnapsToNearestCorner(double x, double y, int column, int row) =>
         Assert.Equal(new GridPoint(column, row), new DesktopGrid(0, 0, 76, 100).Snap(x, y));
 
+    [Theory]
+    [InlineData(5, 210, 220, 395, "0,2 3,2 3,4 0,4")]        // around the icons of 3 by 2 cells
+    [InlineData(220, 395, 5, 210, "0,2 3,2 3,4 0,4")]        // the same, from the other corner
+    [InlineData(60, 110, 100, 190, "1,1 2,1 2,2 1,2")]       // less than a cell
+    [InlineData(80, 105, 95, 120, "1,1 2,1 2,2 1,2")]        // much less than a cell
+    [InlineData(700, 950, 5000, 5000, "9,9 10,9 10,10 9,10")] // past the screen
+    [InlineData(790, 1080, 799, 1099, "9,9 10,9 10,10 9,10")] // on the rest beyond the last cell
+    [InlineData(-90, -90, -60, -60, "0,0 1,0 1,1 0,1")]
+    public void DrawsARectangle(double x0, double y0, double x1, double y1, string expected)
+    {
+        var corners = new DesktopGrid(0, 0, 76, 100).Rectangle(x0, y0, x1, y1, new GridPoint(10, 10));
+        Assert.Equal(ZoneTests.Parse(expected), corners);
+        Assert.True(Zone.IsValidShape(corners));
+    }
+
     [Fact]
     public void CornersSurviveRoundTripWithOrigin()
     {

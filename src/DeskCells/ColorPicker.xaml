@@ -27,7 +27,7 @@
         <DockPanel KeyboardNavigation.TabNavigation="Local">
             <Border x:Name="Sample" Width="17" Height="17" CornerRadius="5" Margin="9,0,0,0" BorderBrush="#80808080" BorderThickness="1"
                     MouseLeftButtonUp="Sample_Click" />
-            <ToggleButton x:Name="OpenButton" TabIndex="1" DockPanel.Dock="Right" Width="28" AutomationProperties.Name="Open palette" FocusVisualStyle="{DynamicResource Focus}">
+            <ToggleButton x:Name="OpenButton" TabIndex="1" DockPanel.Dock="Right" Width="28" AutomationProperties.Name="{DynamicResource T.OpenPalette}" FocusVisualStyle="{DynamicResource Focus}">
                 <ToggleButton.Template>
                     <ControlTemplate TargetType="ToggleButton">
                         <Border Background="Transparent">
@@ -42,17 +42,17 @@
                 <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="9" Padding="10">
                     <StackPanel>
                         <Button x:Name="AutoButton" Padding="8,5" Margin="1,0,1,8" Click="Auto_Click" />
-                        <TextBlock Text="Theme colors" Margin="1,0,0,3" />
+                        <TextBlock Text="{DynamicResource T.ThemeColors}" Margin="1,0,0,3" />
                         <UniformGrid x:Name="ThemeColors" Columns="10" />
-                        <TextBlock Text="Standard colors" Margin="1,8,0,3" />
+                        <TextBlock Text="{DynamicResource T.StandardColors}" Margin="1,8,0,3" />
                         <UniformGrid x:Name="StandardColors" Columns="10" />
-                        <Button x:Name="MoreButton" Content="More colors..." Padding="8,5" Margin="1,8,1,0" Click="More_Click" />
+                        <Button x:Name="MoreButton" Content="{DynamicResource T.MoreColors}" Padding="8,5" Margin="1,8,1,0" Click="More_Click" />
                     </StackPanel>
                 </Border>
             </Popup>
             <Popup x:Name="Problem" AllowsTransparency="True" DockPanel.Dock="Right" PlacementTarget="{Binding ElementName=Field}" VerticalOffset="3">
                 <Border Background="{DynamicResource Card}" BorderBrush="{DynamicResource Muted}" BorderThickness="1" CornerRadius="7" Padding="9,5">
-                    <TextBlock x:Name="ProblemText" FontSize="12" Text="Type 6 digits from 0 to F, like #00C8FF" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="ProblemText" FontSize="12" Text="{DynamicResource T.ColorProblem}" AutomationProperties.LiveSetting="Polite" />
                 </Border>
             </Popup>
             <TextBox x:Name="ColorBox" TabIndex="0" Background="Transparent" BorderThickness="0" Padding="5,0,0,0" IsUndoEnabled="False"

@@ -4,7 +4,7 @@ param($Shots)
 . "$PSScriptRoot\Common.ps1"
 $data = "$env:TEMP\DeskCells-poc\zones.json"; [void](New-Item -ItemType Directory -Force (Split-Path $data))
 # Lines: top y=200, bottom y=500, left x=456, right x=836. The label is 80x20 on the top line.
-[IO.File]::WriteAllText($data, '{"version":1,"zones":[{"name":"Work","color":"#00C8FF","thickness":4,"labelWidth":80,"labelHeight":20,"corners":[{"column":6,"row":2},{"column":11,"row":2},{"column":11,"row":5},{"column":6,"row":5}]}]}')
+[IO.File]::WriteAllText($data, '{"version":1,"language":"en","zones":[{"name":"Work","color":"#00C8FF","thickness":4,"labelWidth":80,"labelHeight":20,"corners":[{"column":6,"row":2},{"column":11,"row":2},{"column":11,"row":5},{"column":6,"row":5}]}]}')
 & "$PSScriptRoot\Start-App.ps1" -Settings -KeepData; if ($LASTEXITCODE) { exit 1 }
 $app = Get-Process DeskCells
 Start-Check

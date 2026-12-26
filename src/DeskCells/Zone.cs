@@ -5,6 +5,15 @@ namespace DeskCells;
 /// <summary>A place on the icon grid that need not be a grid corner.</summary>
 internal readonly record struct LabelPoint(double Column, double Row);
 
+/// <summary>The parts of a zone's look that can be copied to another one.</summary>
+[Flags]
+internal enum Look
+{
+    Border = 1, // With both transparencies and the corners.
+    Colors = 2,
+    Text = 4,
+}
+
 /// <summary>A closed shape on the icon grid. Thickness is in physical pixels.</summary>
 internal sealed partial class Zone
 {
@@ -47,6 +56,21 @@ internal sealed partial class Zone
 
     /// <summary>Shares the corners, which are only ever replaced as a whole.</summary>
     public Zone Copy() => (Zone)MemberwiseClone();
+
+    /// <summary>Takes over how another zone looks. Its name, its shape, and the size and place of its label stay its own.</summary>
+    public void CopyLook(Zone from, Look parts)
+    {
+        if (parts.HasFlag(Look.Border))
+        {
+            (Style, Thickness, Rounded) = (from.Style, from.Thickness, from.Rounded);
+            (BorderTransparency, FillTransparency) = (from.BorderTransparency, from.FillTransparency);
+        }
+
+        if (parts.HasFlag(Look.Colors))
+            (Color, FontColor, LabelColor) = (from.Color, from.FontColor, from.LabelColor);
+        if (parts.HasFlag(Look.Text))
+            (FontFamily, FontSize) = (from.FontFamily, from.FontSize);
+    }
 
     /// <summary>Moves the outline and, with it, the label.</summary>
     public void Move(int columns, int rows)

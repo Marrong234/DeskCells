@@ -42,7 +42,6 @@ public partial class ColorPicker : UserControl
         foreach (var color in Standard)
             AddSwatch(StandardColors, color);
         AllowAuto = false;
-        AutoButton.Content = AutoText;
         Color = null;
     }
 
@@ -56,7 +55,22 @@ public partial class ColorPicker : UserControl
     }
 
     /// <summary>What automatic is called.</summary>
-    public string AutoText { get; set => AutoButton.Content = field = value; } = "Automatic";
+    public string AutoText
+    {
+        get => (string)GetValue(AutoTextProperty);
+        set => SetValue(AutoTextProperty, value);
+    }
+
+    // A dependency property, so that it can refer to a text that changes with the language.
+    public static readonly DependencyProperty AutoTextProperty = DependencyProperty.Register(nameof(AutoText), typeof(string), typeof(ColorPicker),
+        new PropertyMetadata("", (picker, _) => ((ColorPicker)picker).ShowAutoText()));
+
+    private void ShowAutoText()
+    {
+        AutoButton.Content = AutoText;
+        if (_color is null)
+            ShowText();
+    }
 
     /// <summary>The color that automatic currently stands for.</summary>
     public string? AutoColor

@@ -22,6 +22,20 @@ public sealed class ZoneStoreTests : IDisposable
     }
 
     [Fact]
+    public void LanguageRoundTripsAndIsOptional()
+    {
+        Write("""{"version":1,"zones":[],"theme":"Paper"}""");
+        var store = new ZoneStore(File_);
+        store.Load();
+        Assert.Null(store.Language);
+        store.Language = Texts.Korean;
+        store.Save([]);
+        var again = new ZoneStore(File_);
+        again.Load();
+        Assert.Equal((Texts.Korean, "Paper", null), (again.Language, again.Theme, again.BackupPath));
+    }
+
+    [Fact]
     public void MissingFileIsEmpty()
     {
         var store = new ZoneStore(File_);

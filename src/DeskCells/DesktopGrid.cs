@@ -13,6 +13,26 @@ internal readonly record struct DesktopGrid(int Left, int Top, int CellWidth, in
         (int)Math.Round((y - Top) / CellHeight, MidpointRounding.AwayFromZero));
 
     /// <summary>
+    /// The rectangle for a drag from one place to another, clockwise from the top left. Its sides snap like corners do, so a
+    /// drag around icons need not be exact. It has at least one cell and stays within the last corner.
+    /// </summary>
+    public GridPoint[] Rectangle(double x0, double y0, double x1, double y1, GridPoint last)
+    {
+        var (left, right) = Side((Math.Min(x0, x1) - Left) / CellWidth, (Math.Max(x0, x1) - Left) / CellWidth, last.Column);
+        var (top, bottom) = Side((Math.Min(y0, y1) - Top) / CellHeight, (Math.Max(y0, y1) - Top) / CellHeight, last.Row);
+        return [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
+
+        static (int From, int To) Side(double from, double to, int last)
+        {
+            var (a, b) = ((int)Math.Round(from, MidpointRounding.AwayFromZero), (int)Math.Round(to, MidpointRounding.AwayFromZero));
+            if (a == b) // Too short: take the cell that most of it is in.
+                (a, b) = ((int)Math.Floor((from + to) / 2), (int)Math.Floor((from + to) / 2) + 1);
+            a = Math.Clamp(a, 0, Math.Max(0, last - 1));
+            return (a, Math.Clamp(b, a + 1, Math.Max(a + 1, last)));
+        }
+    }
+
+    /// <summary>
     /// Finds the exact cell size along one axis. The shell reports spacing rounded to 96-DPI units, so at other
     /// scales it can be a pixel off per cell; icon positions are exact physical pixels and settle which size fits.
     /// </summary>

@@ -43,6 +43,27 @@ public class ZoneTests
     }
 
     [Theory]
+    [InlineData((int)Look.Border, "Neon 9 True 30 40 | #00C8FF   | Segoe UI 11")]
+    [InlineData((int)Look.Colors, "Solid 4 False 0 88 | #112233 #445566 #778899 | Segoe UI 11")]
+    [InlineData((int)Look.Text, "Solid 4 False 0 88 | #00C8FF   | Arial 20")]
+    [InlineData((int)(Look.Border | Look.Colors | Look.Text), "Neon 9 True 30 40 | #112233 #445566 #778899 | Arial 20")]
+    public void CopiesOnlyTheChosenPartsOfALook(int parts, string expected)
+    {
+        var from = new Zone
+        {
+            Name = "from", Style = "Neon", Thickness = 9, Rounded = true, BorderTransparency = 30, FillTransparency = 40,
+            Color = "#112233", FontColor = "#445566", LabelColor = "#778899", FontFamily = "Arial", FontSize = 20,
+            Corners = Parse("0,0 3,0 3,2"), LabelAt = new(1, 0), LabelWidth = 50, LabelHeight = 60,
+        };
+        var to = new Zone { Name = "to", Corners = Parse("5,5 6,5 6,6") };
+        to.CopyLook(from, (Look)parts);
+        Assert.Equal(expected, $"{to.Style} {to.Thickness} {to.Rounded} {to.BorderTransparency} {to.FillTransparency} | " +
+            $"{to.Color} {to.FontColor} {to.LabelColor} | {to.FontFamily} {to.FontSize}");
+        Assert.Equal(("to", null, null, null), (to.Name, to.LabelAt, to.LabelWidth, to.LabelHeight));
+        Assert.Equal(Parse("5,5 6,5 6,6"), to.Corners);
+    }
+
+    [Theory]
     [InlineData("red", 4)]
     [InlineData("#12345", 4)]
     [InlineData("#123456", 0)]
