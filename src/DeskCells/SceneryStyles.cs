@@ -89,8 +89,6 @@ internal sealed class RidgeStyle() : BorderStyle("Ridge")
         var box = art.Area.Bounds;
         bool isTall = box.Height > 1.2 * box.Width && box.Height > 240 * size, isSlim = box.Width < 110 * size;
 
-        art.Fill(art.Area, colors[3], 0.15); // Dusk, so that the white icon names stay readable on a pale fill.
-
         // The same seed every time: nothing may jump around while a zone is dragged.
         var random = new Random(5);
         art.Dc.PushClip(art.Area);
