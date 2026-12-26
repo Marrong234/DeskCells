@@ -131,6 +131,14 @@ internal sealed class OutlinePath
         return Draw(Enumerable.Range(0, n).Select(i => Between(_corners[i] - Arm(i, (i + n - 1) % n), _corners[i] + Arm(i, i))), close: false);
     }
 
+    /// <summary>The line around one corner, up to the given distance to both sides, or a little less than half an edge.</summary>
+    public Geometry Around(int corner, double reach)
+    {
+        var n = _corners.Length;
+        double Arm(int edge) => Math.Min(reach, ToNextCorner(edge) * 0.45);
+        return Draw([Between(_corners[corner] - Arm((corner + n - 1) % n), _corners[corner] + Arm(corner))], close: false);
+    }
+
     private double ToNextCorner(int i) => i + 1 < _corners.Length ? _corners[i + 1] - _corners[i] : _corners[0] + _length - _corners[i];
 
     /// <summary>The points from one distance to another. Both may lie before the start or after the end of the outline.</summary>

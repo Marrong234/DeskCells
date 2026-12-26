@@ -159,6 +159,30 @@ public class ZoneOutlineTests
         }
     }
 
+    [Theory]
+    [InlineData("#00C8FF", "#FFFF2E58")]
+    [InlineData("#808080", "#FFFF2E85")]
+    [InlineData("#FF3366", "#FF2EFF74")]
+    public void OppositeColorIsVividAndFarAway(string color, string opposite) =>
+        Assert.Equal(opposite, BorderArt.Opposite(ZonePainter.Parse(color)).ToString());
+
+    [Theory]
+    [InlineData(300, true)]
+    [InlineData(1200, false)]
+    public void RidgeHasMoreToDrawInATallZone(double width, bool isTall)
+    {
+        int Count(double height)
+        {
+            var drawing = new DrawingVisual();
+            using (var dc = drawing.RenderOpen())
+                BorderStyle.Find("Ridge").Draw(new BorderArt(dc, BorderStyle.Find("Ridge"), Colors.Red, 4, [new(0, 0), new(width, 0), new(width, height), new(0, height)], 20, 1));
+            int All(DrawingGroup group) => group.Children.Sum(d => d is DrawingGroup inner ? All(inner) : 1);
+            return All(drawing.Drawing);
+        }
+
+        Assert.Equal(isTall, Count(800) > Count(200));
+    }
+
     [Fact]
     public void DashesAndBracketsCoverCornersButNotEverything()
     {

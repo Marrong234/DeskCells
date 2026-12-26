@@ -26,7 +26,7 @@ try {
         $all = foreach ($id in 'ZoneList', 'AddButton', 'DuplicateButton', 'DeleteButton', 'UndoButton', 'RedoButton', 'NameBox', 'StyleBox', 'ColorBox', 'ThicknessSlider', 'BorderTransparencySlider', 'FillTransparencySlider', 'RoundBox', 'FontBox', 'FontSizeBox', 'LabelColor', 'ResetLabelButton', 'EditButton', 'AutostartBox', 'ThemeBox', 'ExitButton', 'MinimizeButton', 'MaximizeButton', 'CloseButton') { if ((Find $id).Current.IsOffscreen) { $id } }
         Check "$name shows every control" (-not $all) "$all"
     }
-    foreach ($name in 'Minimal', 'Dashed', 'Zigzag', 'Neon', 'Journal', 'Block', 'Cyber', 'Stitch', 'Spring', 'Summer', 'Autumn', 'Winter', 'Art Deco', 'Circuit', 'Contour', 'Memphis', 'Fret') { Pick 'StyleBox' $name; $s = (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones[0].style; Check "border style $name saved" ($s -eq $name) $s }
+    foreach ($name in 'Minimal', 'Dashed', 'Zigzag', 'Neon', 'Journal', 'Block', 'Cyber', 'Stitch', 'Spring', 'Summer', 'Autumn', 'Winter', 'Art Deco', 'Circuit', 'Contour', 'Memphis', 'Fret', 'Glass', 'Ridge') { Pick 'StyleBox' $name; $s = (Get-Content $data -Raw -Encoding UTF8 | ConvertFrom-Json).zones[0].style; Check "border style $name saved" ($s -eq $name) $s }
     foreach ($e in (Find 'ZoneList').FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) { if ($e.Current.Name -eq 'Zone 2') { (Pattern $e 'SelectionItem').Select() } }
     Start-Sleep -Milliseconds 300
     Check 'choosing another zone fills in its values' ((Pattern (Find 'NameBox') 'Value').Current.Value -eq 'Zone 2' -and (Pattern (Find 'ColorBox') 'Value').Current.Value -eq '#00BDA2') ''

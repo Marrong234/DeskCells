@@ -25,6 +25,8 @@ internal abstract class BorderStyle(string name)
         new ContourStyle(),
         new MemphisStyle(),
         new FretStyle(),
+        new GlassStyle(),
+        new RidgeStyle(),
     ];
 
     /// <summary>Also saved with the zone, so it must not change.</summary>
@@ -47,6 +49,9 @@ internal abstract class BorderStyle(string name)
 
     /// <summary>False if round corners would make no difference.</summary>
     public virtual bool CanRound => true;
+
+    /// <summary>True if the list in the settings should show the bottom right corner instead of the top left one.</summary>
+    public virtual bool IsBestAtTheBottom => false;
 
     /// <summary>What the fill covers.</summary>
     public virtual System.Windows.Media.Geometry Area(BorderArt art) => art.Area;
