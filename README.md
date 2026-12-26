@@ -74,6 +74,7 @@ To start with only the zones showing, run `DeskCells.exe --background`.
 - Zones appear on the primary monitor only.
 - If Windows rearranges your icons, zones stay at their grid position and do not follow them.
 - Thick borders can overlap icons.
+- Some fonts that office suites install, such as the HY and Human (휴먼) families, are not offered because their licenses are restricted or unclear.
 
 ## Your data
 
@@ -95,3 +96,5 @@ Built with C# and WPF. The [design plan](docs/poc-plan.md) and [test results](do
 ## License
 
 [MIT](LICENSE)
+
+DeskCells does not include any fonts. Labels use the fonts installed on your PC, which keep their own licenses.

@@ -30,7 +30,7 @@ internal sealed partial class Zone
     public IReadOnlyList<GridPoint> Corners { get; set; } = [];
 
     // The name label. Sizes are in 96-DPI units. A null size fits the text.
-    public string FontFamily { get; set; } = "Segoe UI";
+    public string FontFamily { get; set; } = LabelFonts.Default;
     public double FontSize { get; set; } = 11;
 
     /// <summary>Null is black or white, whichever contrasts with the background.</summary>

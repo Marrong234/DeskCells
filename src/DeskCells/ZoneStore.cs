@@ -50,6 +50,10 @@ internal sealed class ZoneStore(string path)
             File.Copy(path, BackupPath);
         }
 
+        // Saved by an earlier version. The file itself changes with the next save.
+        foreach (var zone in valid.Where(z => !LabelFonts.IsAllowed(z.FontFamily)))
+            zone.FontFamily = LabelFonts.Default;
+
         return valid;
     }
 

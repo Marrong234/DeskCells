@@ -42,7 +42,7 @@ public partial class SettingsWindow : Window
         _saveTimer.Tick += (_, _) => SaveNow();
 
         AutostartBox.IsChecked = Autostart.Enabled;
-        FontBox.ItemsSource = Fonts.SystemFontFamilies.Select(f => f.Source).Order().ToList();
+        FontBox.ItemsSource = LabelFonts.Offered(Fonts.SystemFontFamilies.Select(f => f.Source));
         StyleBox.ItemsSource = BorderStyle.All.Select(s => s.Name).ToList();
         FontSizeBox.ItemsSource = Enumerable.Range(Zone.MinFontSize, Zone.MaxFontSize - Zone.MinFontSize + 1).ToList();
         ThemeBox.ItemsSource = SettingsTheme.All
