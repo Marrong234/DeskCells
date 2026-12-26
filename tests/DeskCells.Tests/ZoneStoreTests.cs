@@ -73,6 +73,17 @@ public sealed class ZoneStoreTests : IDisposable
         Assert.Equal("Solid", BorderStyle.Find(style).Name);
     }
 
+    [Theory]
+    [InlineData("Yet R", "Segoe UI")]
+    [InlineData("Malgun Gothic", "Malgun Gothic")]
+    public void RestrictedFontBecomesTheDefault(string saved, string expected)
+    {
+        Write($$"""{"version":1,"zones":[{"name":"a","fontFamily":"{{saved}}","corners":[{"column":0,"row":0},{"column":2,"row":0},{"column":2,"row":2}]}]}""");
+        var store = new ZoneStore(File_);
+        Assert.Equal(expected, Assert.Single(store.Load()).FontFamily);
+        Assert.Null(store.BackupPath);
+    }
+
     [Fact]
     public void InvalidZoneIsDroppedAndOthersKept()
     {
